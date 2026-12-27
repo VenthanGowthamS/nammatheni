@@ -44,7 +44,7 @@ export function prep(W) {
     }
     P('oldbus', 'Old Bus Stand', 'பழைய பேருந்து நிலையம்', 'Town and mini buses for the villages around Theni start here.', beside(...at(10.0094, 77.4770), 17), 21);
     P('newbus', 'New Bus Stand', 'புதிய பேருந்து நிலையம்', 'Long distance buses for Madurai, Dindigul, Cumbum and Kumily leave from this side of town.', beside(...at(10.0099, 77.4937), 17), 21);
-    P('station', 'Theni Railway Station', 'தேனி ரயில் நிலையம்', 'On the Madurai to Bodinayakkanur line, which was rebuilt from metre gauge to broad gauge.', beside(...at(10.0143, 77.4733), 13), 15);
+    P('station', 'Theni Railway Station', 'தேனி ரயில் நிலையம்', 'Press E, walk up the ramp to the platform and get on when the train stops. It goes to Madurai and Bodi.', beside(...at(10.0143, 77.4733), 13), 15);
     P('vettri', 'Vettri Cinemas', 'வெற்றி சினிமாஸ்', 'A town favourite on release day.', beside(...at(10.00845, 77.4771), 11), 13);
     P('collector', 'Collectorate', 'ஆட்சியர் அலுவலகம்', 'Theni became a separate district in 1996, carved out of Madurai district.', beside(...at(10.0044, 77.478), 15), 18);
     P('aravind', 'Aravind Eye Hospital', 'அரவிந்த் கண் மருத்துவமனை', 'The Theni branch of the eye hospital that began in Madurai.', beside(...at(10.0238801, 77.4775), 14), 17);

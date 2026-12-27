@@ -1,0 +1,35 @@
+# Namma Theni (நம்ம தேனி)
+
+A 3D riding game in the browser, set around Theni, Vaigai Dam, the Bodimettu ghat, Madurai, Veerapandi and Mullai Periyar.
+
+Ride a cycle, bike, Bajaj Chetak, Ambassador, auto, share auto, Tata van, mini bus, town bus, lorry or tractor. Stop any vehicle on the road and drive it, pick up passengers, walk around, dive, swim and pedal a boat.
+
+## Run it
+
+It is a plain static site with no build step. Serve this folder with any web server, for example:
+
+    python -m http.server 8000
+
+Then open http://localhost:8000. Opening `index.html` by double-click does not work, because browsers block the map files that way.
+
+## Host it
+
+Any static host works. Point it at the top folder of this repository, with no build command. On GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`.
+
+## Keys
+
+| Key | Action |
+|---|---|
+| W A S D | Ride, walk or swim |
+| Shift | Go faster or run |
+| Space | Brake, jump or dive |
+| E | Get off or on. On foot, stop and drive any vehicle |
+| P / O | Pick up people / let everyone off |
+| B / R | Back to where you jumped from / back to your ride |
+| C / V / G / M | Change ride / view / area / map |
+| T | Auto ride along the route |
+| F | Sit in a bus as a passenger |
+
+## Credits
+
+Streets, rivers and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Hills: Terrain Tiles. 3D: [three.js](https://threejs.org). Most houses, the shops, the schools and the bus routes are imagined, and the landmarks are simplified.

@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Namma Theni</title>
+<meta name="claude:search" content="A 3D riding game set in Theni and Madurai, Tamil Nadu. Ride a cycle, motorbike, car or mini bus through real mapped streets, cross the top of Vaigai Dam, climb the Bodimettu hairpin road through a tunnel, dive at Anai Pillaiyar falls, circle the Meenakshi temple towers, bathe in the river at Veerapandi temple, pedal a boat, and cross Periyar lake to Mullaiperiyar dam. Get off and walk through the Old Bus Stand and a school. Open world driving and exploring, with a map, directions, time of day and places to find.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+Thambi+2:wght@500;600;700;800&display=swap">
+<link rel="stylesheet" href="style.css">
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body class="menu">
+<canvas id="c" aria-label="3D view of the ride"></canvas>
+<section id="start">
+  <div class="name"><p lang="ta">நம்ம தேனி</p><h1>Namma Theni</h1><p class="sub">Start at the Old Bus Stand. Ride every street of Theni, walk through school, dive at Anai Pillaiyar, bathe at Veerapandi, pedal a boat on the lake.</p></div>
+  <div class="pickers">
+    <div id="zones" role="radiogroup" aria-label="Where to ride"></div>
+    <div id="rides" role="radiogroup" aria-label="What to ride"></div>
+    <button id="go" disabled><span id="gotext">Loading the streets</span><i id="bar"></i></button>
+    <p class="credit">Streets © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>. Hills from Terrain Tiles. Houses, shops and some landmark details are imagined.</p>
+  </div>
+</section>
+<div id="under" hidden><i></i><i></i><i></i></div>
+<div id="hud" hidden>
+  <div id="where"><b></b><span></span><em id="pax" hidden></em></div>
+  <nav><button id="bmap">Map</button><button id="btime">Time</button><button id="bsound">Sound off</button><button id="bhelp">Help</button></nav>
+  <div id="mini"><canvas id="mm" width="320" height="320" role="button" tabindex="0" aria-label="Open the map"></canvas><div id="guide" hidden></div></div>
+  <div id="speed"><b>0</b><span>km/h</span></div>
+  <div id="acts"><button id="barea">Change area<kbd>G</kbd></button><button id="bauto">Auto ride<kbd>T</kbd></button><button id="bview">View<kbd>V</kbd></button><button id="bhorn">Horn<kbd>H</kbd></button><button id="bswap">Change ride<kbd>C</kbd></button><button id="bback" hidden>Back to the bank<kbd>B</kbd></button><button id="bhome" hidden>Back to your ride<kbd>R</kbd></button><button id="bpick" hidden>Pick up people<kbd>P</kbd></button><button id="bdrop" hidden>Let people off<kbd>O</kbd></button><button id="bfoot" hidden>Get off and walk<kbd>E</kbd></button><button id="bbus" hidden>Hop on the mini bus<kbd>F</kbd></button></div>
+  <div id="stick"><i></i></div><div id="pedals"><button id="pb">Brake</button><button id="pg">Go</button></div>
+  <div id="keys"><kbd>W</kbd> go <kbd>S</kbd> brake <kbd>A</kbd> <kbd>D</kbd> steer <kbd>Shift</kbd> push harder. Drag to look around.</div>
+</div>
+<aside id="card" hidden><p lang="ta"></p><h2></h2><p class="t"></p></aside>
+<section id="map" class="sheet" hidden><div class="pic"><canvas id="big"></canvas><button class="x" data-close aria-label="Close">Close</button></div><div class="side"><h3 class="top">Change area</h3><div id="zlist"></div><h2 id="maph"></h2><p id="maps"></p><div id="plist"></div><h3 id="slh">Major streets</h3><div id="slist"></div><p class="osm">Map data © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a></p></div></section>
+<section id="time" class="pop" hidden><h2>Time of day</h2><input id="hour" type="range" min="5.5" max="21" step="0.1" aria-label="Hour"><div class="row"><button data-h="6.6">Sunrise</button><button data-h="11">Noon</button><button data-h="17.4">Evening</button><button data-h="20">Night</button></div><button data-close>Done</button></section>
+<section id="help" class="pop" hidden><h2>How to ride</h2><p><kbd>W</kbd> or <kbd>↑</kbd> go, <kbd>S</kbd> or <kbd>↓</kbd> brake and reverse</p><p><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd> steer, <kbd>Shift</kbd> push harder, <kbd>Space</kbd> stop fast</p><p><kbd>G</kbd> change area: Theni, Vaigai Dam, Bodimettu ghat, Madurai, Veerapandi or Mullai Periyar</p><p><kbd>E</kbd> get off and walk, get back on, or take a pedal boat</p><p>On foot: <kbd>Shift</kbd> run, <kbd>Space</kbd> jump. At the edge of deep water <kbd>Space</kbd> dives.</p><p>On foot, press <kbd>E</kbd> near any vehicle to stop it, then <kbd>E</kbd> again to drive it with its passengers. Stop near people and press <kbd>P</kbd> to pick them up, <kbd>O</kbd> to let everyone off.</p><p><kbd>B</kbd> goes back to where you jumped from. <kbd>R</kbd> goes back to your ride, or to the jetty from a pedal boat.</p><p><kbd>M</kbd> map and directions, <kbd>T</kbd> auto ride along your route</p><p><kbd>C</kbd> change ride, <kbd>V</kbd> rider's eye, <kbd>H</kbd> horn, <kbd>R</kbd> back to the road</p><p><kbd>F</kbd> hop on or off a bus, or a tour boat on the lake, when one is close. <kbd>V</kbd> shows the inside.</p><p>In Mullai Periyar choose a motor boat or a pedal boat. Vaigai Dam has a pedal boat jetty too.</p><p>On a phone, use the left pad to steer and the Go and Brake buttons. Green gantries on the highway take you to the next town.</p><button data-close>Got it</button></section>
+<div id="veil" hidden><b></b><span></span></div>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

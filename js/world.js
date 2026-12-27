@@ -2,10 +2,12 @@
 import * as THREE from 'three';
 import { Geo, clamp, lerp, smooth, rng, pick, col, SPH, ICO, CYL8, board } from './kit.js';
 import { vmat, parkedGeo } from './vehicles.js';
+import { grand } from './town.js';
+import { faceMat } from './people.js';
 const ICO0 = new THREE.IcosahedronGeometry(1, 0);
 
 export const WIDTH = { trunk: 10, primary: 9, secondary: 8, tertiary: 7, unclassified: 5.5, residential: 5, living_street: 4.5, pedestrian: 7, dam: 7, boat: 24 };
-const id_bridges = ['theni', 'dam', 'ghat', 'madurai', 'veerapandi'];
+const id_bridges = ['theni', 'dam', 'ghat', 'veerapandi'];
 const RANK = { trunk: 6, dam: 6, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 1, living_street: 1, pedestrian: 1, boat: 3 };
 const CH = 320, CELL = 10, HC = 40, FLAT = 7.5;
 const PASTEL = ['#f4ead2', '#f7d9c4', '#cfe5d6', '#f6e39a', '#cfdff0', '#f3c6cf', '#fbf7ee', '#dfe8b8', '#f0b98d', '#b9dcd9', '#e8d3ea', '#ffffff'];
@@ -61,7 +63,7 @@ export class World {
       const P = []; for (let i = 0; i + 1 < r.p.length; i++) { const [ax, az] = r.p[i], [bx, bz] = r.p[i + 1], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, bz - az) / 18)); for (let t = 0; t < k; t++) P.push([lerp(ax, bx, t / k), lerp(az, bz, t / k)]); } P.push(r.p.at(-1));
       let Q = P; if (this.D.crest) { Q = P.filter(p => this.downstream(p[0], p[1]) > 18); if (Q.length) Q.unshift([this.spill.x + this.spill.nx * 14, this.spill.z + this.spill.nz * 14]); }
       if (Q.length < 3) continue;
-      const hw = this.id === 'madurai' ? (r.n === 'Vaigai' ? 62 : 9) : r.n === 'Vaigai' ? 26 : r.n ? 13 : 5;
+      const hw = r.n === 'Vaigai' ? 26 : r.n ? 13 : 5;
       let Y = Q.map(p => this.base(p[0], p[1]) - 1.6); if (this.D.crest) Y = Q.map((p, i) => Math.min(Y[i], lerp(this.spill.low + .8, Y[i], smooth(i / 25))));
       for (let k = 0; k < 14; k++) Y = Y.map((y, i) => i && i < Y.length - 1 ? (Y[i - 1] + y * 2 + Y[i + 1]) / 4 : y);
       if (this.id === 'ghat' && r.n) { const [wx, wz] = this.xy(10.0305, 77.3397); let b = 0, bd = 1e9; Q.forEach((p, i) => { const d = Math.hypot(p[0] - wx, p[1] - wz); if (d < bd) { bd = d; b = i; } }); Y = Y.map((y, i) => i <= b ? Math.max(y, Y[b] + 1) + (b - i < 12 ? 0 : 0) : y - 4.5 * (1 - smooth((i - b) / 30))); this.weir = { i: b, x: Q[b][0], z: Q[b][1], up: Y[b], low: Y[b + 1], dx: Q[b + 1][0] - Q[Math.max(0, b - 1)][0], dz: Q[b + 1][1] - Q[Math.max(0, b - 1)][1] }; const L = Math.hypot(this.weir.dx, this.weir.dz); this.weir.dx /= L; this.weir.dz /= L; const wr = this.weir; Q.splice(b + 1, 0, [wr.x + wr.dx * 1.5, wr.z + wr.dz * 1.5]); Y.splice(b + 1, 0, wr.low); this.pool = { x: wr.x + wr.dx * 13 - wr.dz * 5, z: wr.z + wr.dz * 13 + wr.dx * 5, r: 15, d: 7, y: wr.low }; }
@@ -136,10 +138,9 @@ export class World {
     if (this.id === 'ghat') { const e = clamp((h - 60) / 500, 0, 1); c = out.copy(col('#8d8350')).lerp(col('#3f6b2c'), smooth(e * 1.6 + n * .25)); if (slope > .75) c.lerp(col('#7c6a58'), clamp((slope - .75) * 1.6, 0, .85)); }
     else if (this.boat) { c = out.copy(col('#86a045')).lerp(col('#3d6a2c'), smooth((h - this.wl - 5) / 45 + n * .3)); if (slope > .8) c.lerp(col('#6f6250'), clamp((slope - .8) * 1.3, 0, .7)); if (h < this.wl + 2.6 && this.downstream(x, z) < 0) c.lerp(col('#a3683f'), .85 * smooth((this.wl + 2.9 - h) / 1.6)); return c; }
     else { c = out.copy(col('#b59a68')).lerp(col(n > .55 ? '#6f9a3a' : '#9a9a4e'), clamp(.5 + n * .55, 0, 1)); }
-    if (this.id === 'madurai') c.lerp(col('#a89c88'), .55);
     if (rv && rv.o < 8) c.lerp(col('#d8c394'), smooth((10 - rv.o) / 10) * .9);
     if (this.wl != null && h < this.wl + 3 && !(r && r.o < 12) && this.downstream(x, z) < 0) c.lerp(col('#a88b5c'), .8);
-    if (r) c.lerp(col(this.id === 'ghat' && r.w.fence ? '#8f7c5e' : this.id === 'madurai' ? '#aea18c' : '#bfa67c'), smooth((16 - r.o) / 14) * .85);
+    if (r) c.lerp(col(this.id === 'ghat' && r.w.fence ? '#8f7c5e' : '#bfa67c'), smooth((16 - r.o) / 14) * .85);
     return c;
   }
   sheet(x0, z0, nx, nz, s, dy = 0) {
@@ -177,7 +178,7 @@ export class World {
   addSolid(x, z, w, d, ux = 1, uz = 0, top = 99) { const b = { x, z, a: w / 2, b: d / 2, ux, uz, top }, r = Math.hypot(w, d) / 2 + 3; this.each(x - r, z - r, x + r, z + r, k => { let L = this.solid.get(k); if (!L) this.solid.set(k, L = []); L.push(b); }); return b; }
   addWall(x, z, w, d, ux, uz, lo, hi) { const b = this.addSolid(x, z, w, d, ux, uz, hi); b.lo = lo; return b; }
   houses() {
-    const R = rng(91), list = this.D.buildings || [], id = this.id, town = id === 'theni' ? [250, 0, 2600] : id === 'madurai' ? [0, 0, 9e3] : id === 'dam' ? [900, -500, 1500] : id === 'veerapandi' ? [-420, 330, 1300] : [6100, 2100, 1500]; this.bchunks = new Map(); if (this.boat) return;
+    const R = rng(91), list = this.D.buildings || [], id = this.id, town = id === 'theni' ? [250, 0, 2600] : id === 'dam' ? [900, -500, 1500] : id === 'veerapandi' ? [-420, 330, 1300] : [6100, 2100, 1500]; this.bchunks = new Map(); if (this.boat) return;
     const hits = (x, z, a, b, ux, uz) => { const L = new Set; this.each(x - 16, z - 16, x + 16, z + 16, k => this.solid.get(k)?.forEach(o => L.add(o))); for (const o of L) { let sep = false; const dx = o.x - x, dz = o.z - z; for (const [px, pz] of [[ux, uz], [-uz, ux], [o.ux, o.uz], [-o.uz, o.ux]]) { const p = Math.abs(dx * px + dz * pz), q = a * Math.abs(ux * px + uz * pz) + b * Math.abs(-uz * px + ux * pz), s = o.a * Math.abs(o.ux * px + o.uz * pz) + o.b * Math.abs(-o.uz * px + o.ux * pz); if (p > q + s - .2) { sep = true; break; } } if (!sep) return true; } return false; };
     const C = this.D.crest, free = (x, z, a, b, ux, uz, gap) => { if (C && C.some(c => Math.hypot(c[0] - x, c[1] - z) < 55)) return false; if (this.wl != null && this.base(x, z) < this.wl + 2 && this.downstream(x, z) < 0) return false; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, 1], [0, -1]]) { const px = x + ux * s * a - uz * t * b, pz = z + uz * s * a + ux * t * b, r = this.road(px, pz); if (r && r.o < gap) return false; const v = this.river(px, pz); if (v && v.o < 6) return false; } return true; };
     const nearRail = (x, z) => this.rail && this.rail.some(p => Math.abs(p[0] - x) < 14 && Math.abs(p[2] - z) < 14);
@@ -197,7 +198,7 @@ export class World {
             const dens = clamp(1.25 - dt / town[2], .1, 1) * (w.rank === 2 ? .45 : id === 'dam' ? (w.rank === 1 ? .7 : .12) : .93);
             next += bw + (R() < .25 ? 3 + R() * 6 : .4);
             if (R() > dens || this.inClear(x, z, 5) || !free(x, z, bw / 2, bd / 2, ux, uz, 1) || hits(x, z, bw / 2, bd / 2, ux, uz) || nearRail(x, z)) continue;
-            const core = dt < 1100 || id === 'madurai'; put(x, z, bw, bd, ux, uz, 1 + (R() * (big ? (core ? 4 : 2.6) : core ? 2.8 : 2) | 0), -side, big ? R() < .85 : R() < (core ? .22 : .06));
+            const core = dt < 1100; put(x, z, bw, bd, ux, uz, 1 + (R() * (big ? (core ? 4 : 2.6) : core ? 2.8 : 2) | 0), -side, big ? R() < .85 : R() < (core ? .22 : .06));
           }
           at += L;
         }
@@ -207,14 +208,14 @@ export class World {
     const all = [...this.bchunks.values()].flat(); for (const [name, kind, x, z] of this.D.pois || []) { let b = null, bd = 48; for (const q of all) { if (q.name) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } if (b) { b.name = { en: name, kind }; b.shop = true; } }
   }
   houseMesh(L) {
-    const signs = [], G = new Geo, S = new Geo, row = r => [1 - (r + 1) / 8 + .002, 1 - r / 8 - .002];
+    const signs = [], G = new Geo, S = new Geo, D3 = new Geo, HD = new Geo, lite = this.lite, shade = (a, b) => { const c = G.c, o = c.length - 12; for (let i = 0; i < 12; i++) c[o + i] *= i < 6 ? a : b; }, row = r => [1 - (r + 1) / 8 + .002, 1 - r / 8 - .002];
     for (const b of L) {
       const R = rng(b.seed), k = col(pick(R, PASTEL)), { x, z, w, d, ux, uz } = b, vx = -uz, vz = ux, f = b.front; let y = 1e9; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) y = Math.min(y, this.ground(x + ux * s * w / 2 + vx * t * d / 2, z + uz * s * w / 2 + vz * t * d / 2)); y -= .3;
       const n = Math.max(1, b.floors), H = 3.3, glass = b.shop && n > 2 && R() < .35, off = (R() * 4 | 0) / 4, base = .55, white = col('#fff');
-      const face = (cx, cz, nx, nz, half, r, y0, y1, c) => { const [v0, v1] = row(r), bays = Math.max(1, Math.round(half * 2 / 3.4)) / 4; G.wall(cx, cz, nx, nz, half, y0, y1, c, [off, v0, off + bays, v1]); };
-      for (let i = 0; i < n; i++) {
+      const face = (cx, cz, nx, nz, half, r, y0, y1, c) => { const [v0, v1] = row(r), bays = Math.max(1, Math.round(half * 2 / 3.4)) / 4; G.wall(cx, cz, nx, nz, half, y0, y1, c, [off, v0, off + bays, v1]); if (y0 === y) shade(.72, 1); else shade(.97, .86); };
+      const fronts = []; for (let i = 0; i < n; i++) {
         const y0 = y + (i ? base + i * H : 0), y1 = y + base + (i + 1) * H, fr = i ? (glass ? 6 : R() < .5 ? 1 : 0) : b.shop ? (R() < .75 ? 2 : 3) : 5;
-        face(x + vx * d / 2 * f, z + vz * d / 2 * f, vx * f, vz * f, w / 2, fr, y0, y1, fr === 2 || fr === 6 ? white : k); face(x - vx * d / 2 * f, z - vz * d / 2 * f, -vx * f, -vz * f, w / 2, 0, y0, y1, k);
+        face(x + vx * d / 2 * f, z + vz * d / 2 * f, vx * f, vz * f, w / 2, fr, y0, y1, fr === 2 || fr === 6 ? white : k); fronts.push(b.grand ? -1 : fr); face(x - vx * d / 2 * f, z - vz * d / 2 * f, -vx * f, -vz * f, w / 2, 0, y0, y1, k);
         for (const s of [1, -1]) face(x + ux * w / 2 * s, z + uz * w / 2 * s, ux * s, uz * s, d / 2, i % 2 ? 0 : 4, y0, y1, k);
       }
       { // a real front door with frame, panels, handle, step and a little shade; shops get a side door with a shutter box
@@ -227,12 +228,22 @@ export class World {
       } else {
         for (const [cx, cz, nx, nz, hw] of [[vx, vz, vx, vz, w / 2 + .25], [-vx, -vz, -vx, -vz, w / 2 + .25]]) { const D = d / 2 + .25; G.wall(x + cx * D, z + cz * D, nx, nz, hw, top - .25, top + .8, trim, pu); G.wall(x + cx * (D - .15), z + cz * (D - .15), -nx, -nz, hw, top, top + .8, k, pu); }
         for (const s of [1, -1]) { const D = w / 2 + .25; G.wall(x + ux * D * s, z + uz * D * s, ux * s, uz * s, d / 2 + .25, top - .25, top + .8, trim, pu); G.wall(x + ux * (D - .15) * s, z + uz * (D - .15) * s, -ux * s, -uz * s, d / 2 + .25, top, top + .8, k, pu); }
-        if (R() < .45) { const s = R() < .5 ? .25 : -.25; G.box(x + ux * w * s, top + .5, z + uz * w * s, 1.4, 1.3, 1.4, '#1d1f24', ux, uz, pu); } if (R() < .4) G.box(x - ux * w * .28, top, z - uz * w * .28, 2.6, 2.3, 3, k, ux, uz, pu);
+        if (R() < .4) G.box(x - ux * w * .28, top, z - uz * w * .28, 2.6, 2.3, 3, k, ux, uz, pu);
       }
-      if (b.name) { const n = b.name, K = n.style || (n.kind === 'food' ? { bg: '#c8102e', fg: '#ffe27a', edge: '#ffe27a' } : { bg: '#fff', fg: '#0a6b3d', edge: '#0a6b3d' }), bw = Math.min(w - .3, n.ta ? 11 : 9), o = d / 2 + .75, m = b.sign ||= board(n.ta ? [n.ta, n.en] : [n.en], { w: bw, h: n.ta ? 2.1 : 1.15, ...K }); m.position.set(x + vx * o * f, y + base + H + (n.ta ? 1.4 : .75), z + vz * o * f); m.rotation.y = Math.atan2(vx * f, vz * f); signs.push(m); }
-      if (b.shop) { const D = d / 2 * f, o = 1.3 * f, sy = y + base + H - .15, sg = this.T.signUV(R() * this.T.signCount | 0); if (!b.name?.key) S.wall(x + vx * (D + .3 * f), z + vz * (D + .3 * f), vx * f, vz * f, Math.min(w / 2 - .2, 5), sy, sy + 1.25, '#fff', sg); const a = (s, t, yy) => [x + ux * s * w / 2 * f + vx * t, yy, z + uz * s * w / 2 * f + vz * t], aw = col(pick(R, ['#c8102e', '#2a7fb8', '#e8a91c', '#3a8a56'])); G.quad(a(1, D + o, sy - .75), a(-1, D + o, sy - .75), a(-1, D, sy - .05), a(1, D, sy - .05), [0, 1, 0], aw, pu); G.quad(a(-1, D + o, sy - .8), a(1, D + o, sy - .8), a(1, D, sy - .1), a(-1, D, sy - .1), [0, -1, 0], aw, pu); }
+      if (b.name?.grand) signs.push(grand(b, G, D3, HD, { y, base, H, n, top })); else {
+        // what gives a street its depth: shades over windows, balconies, pipes, coolers, tanks, washing
+        const Q = rng(b.seed + 5), P3 = (s, o, yy) => [x + ux * s + vx * (d / 2 + o) * f, yy, z + uz * s + vz * (d / 2 + o) * f], X = (s, o, yy, ww, hh, dd, c) => { const p = P3(s, o, yy); G.box(p[0], p[1], p[2], ww, hh, dd, c, ux, uz, pu); }, t2 = pick(Q, ['#f4efe2', '#d9d2c2', '#c0563a', '#3f7ea6', '#e0b23a', '#7a9a6a']);
+        for (let i = 0; i < n; i++) { const fr = fronts[i], y0 = y + base + i * H; if (fr === 1 && !(b.shop && i === 1)) { const D = 1.15, w1 = w - .3; X(0, D / 2, y0 - .14, w1, .16, D, '#d9d2c2'); if (Q() < .45 || lite) { X(0, D - .05, y0, w1, .85, .09, k); X(0, D - .05, y0 + .85, w1 + .06, .08, .16, t2); } else { X(0, D - .06, y0 + .88, w1, .07, .07, t2); X(0, D - .06, y0 + .12, w1, .05, .05, t2); for (let j = 0, m = Math.round(w1 / .42); j <= m; j++) X((j / m - .5) * w1, D - .06, y0, .035, .9, .035, t2); } for (const s of [1, -1]) X(s * (w1 / 2 - .04), D / 2, y0, .08, .9, D, k); if (!lite) for (let j = 0; j < 3; j++) if (Q() < .6) { const p = P3((Q() - .5) * (w1 - 1), D - .35, y0); D3.add(CYL8, '#a8502f', p[0], p[1] + .15, p[2], 0, 0, 0, .15, .3, .15); D3.add(ICO0, pick(Q, ['#4d7a2c', '#5f8a34', '#c74f7f']), p[0], p[1] + .45, p[2], 0, Q(), 0, .24); } } else if ((fr === 0 || fr === 5) && !(b.shop && i <= 1)) X(0, .3, y0 + H - 1.02, fr === 5 ? w * .96 : w - .2, .08, .62, t2); }
+        const back = P3((Q() < .5 ? 1 : -1) * (w / 2 - .14), .07, y); G.box(back[0], y, back[2], .1, top - y, .1, '#8a8f8c', ux, uz, pu);
+        if (n > 1 && Q() < .4) { const s = (Q() - .5) * (w - 2.4), o = fronts[n - 1] === 1 ? .2 : .24; X(s, o, y + base + (n - 1) * H + .25, .85, .56, .36, '#e6e4dc'); const p = P3(s, o + .19, 0); D3.wall(p[0], p[2], vx * f, vz * f, .22, y + base + (n - 1) * H + .31, y + base + (n - 1) * H + .75, '#6d7274'); }
+        if (Q() < .6) { const s = (Q() < .5 ? .28 : -.28) * w, p = [x + ux * s - vx * d * .2 * f, z + uz * s - vz * d * .2 * f]; D3.add(CYL8, '#17181b', p[0], top + 1.0, p[1], 0, 0, 0, .62, 1.1, .62); D3.add(CYL8, '#17181b', p[0], top + 1.62, p[1], 0, 0, 0, .42, .2, .42); D3.add(CYL8, '#26282c', p[0], top + 1.75, p[1], 0, 0, 0, .2, .08, .2); G.box(p[0], top, p[1], 1.5, .45, 1.5, k, ux, uz, pu); }
+        if (!lite && Q() < .3) { const c = i => [x + ux * (i - .5) * w * .7 + vx * d * .3 * f, z + uz * (i - .5) * w * .7 + vz * d * .3 * f]; for (const i of [0, 1]) { const p = c(i); D3.tube([p[0], top, p[1]], [p[0], top + 1.8, p[1]], .025, '#8a8f8c', 4); } for (let i = 0; i < 5; i++) { const p = c(.12 + i * .19); D3.wall(p[0], p[1], vx * f, vz * f, w * .055, top + 1.75 - (i % 2 ? 1.1 : .75), top + 1.75, pick(Q, ['#c2185b', '#f4f1e8', '#e0701e', '#1f6fa8', '#d9a21b', '#3f9a62'])); } }
+        if (!lite && Q() < .22) { const p = [x - ux * w * .3 + vx * d * .32 * f, z - uz * w * .3 + vz * d * .32 * f]; D3.tube([p[0], top, p[1]], [p[0], top + 1.3, p[1]], .03, '#8a8f8c', 4); D3.add(SPH, '#d9dde0', p[0], top + 1.4, p[1], .9, 2.2, 0, .42, .09, .42); }
+      }
+      if (b.name) { const n = b.name, K = n.style || (n.kind === 'food' ? { bg: '#c8102e', fg: '#ffe27a', edge: '#ffe27a' } : { bg: '#fff', fg: '#0a6b3d', edge: '#0a6b3d' }), bw = n.grand ? w * .8 : Math.min(w - .3, n.ta ? 11 : 9), o = d / 2 + (/hotel|lodge/.test(n.grand) ? 1.4 : .75), m = b.sign ||= board(n.ta ? [n.ta, n.en] : [n.en], { w: bw, h: n.grand ? 2.4 : n.ta ? 2.1 : 1.15, ...K }); m.position.set(x + vx * o * f, y + base + H + (n.ta ? 1.4 : .75), z + vz * o * f); m.rotation.y = Math.atan2(vx * f, vz * f); signs.push(m); }
+      if (b.shop && !b.name?.grand) { const D = d / 2 * f, o = 1.3 * f, sy = y + base + H - .15, sg = this.T.signUV(R() * this.T.signCount | 0); if (!b.name?.key) S.wall(x + vx * (D + .3 * f), z + vz * (D + .3 * f), vx * f, vz * f, Math.min(w / 2 - .2, 5), sy, sy + 1.25, '#fff', sg); const a = (s, t, yy) => [x + ux * s * w / 2 * f + vx * t, yy, z + uz * s * w / 2 * f + vz * t], aw = col(pick(R, ['#c8102e', '#2a7fb8', '#e8a91c', '#3a8a56'])); G.quad(a(1, D + o, sy - .75), a(-1, D + o, sy - .75), a(-1, D, sy - .05), a(1, D, sy - .05), [0, 1, 0], aw, pu); G.quad(a(-1, D + o, sy - .8), a(1, D + o, sy - .8), a(1, D, sy - .1), a(-1, D, sy - .1), [0, -1, 0], aw, pu); }
     }
-    const g = new THREE.Group, m = new THREE.Mesh(G.done(), this.mBuild); m.castShadow = m.receiveShadow = true; g.add(m); if (!S.empty) g.add(new THREE.Mesh(S.done(), this.mSign)); if (signs.length) g.add(...signs); return g;
+    const g = new THREE.Group, m = new THREE.Mesh(G.done(), this.mBuild); m.castShadow = m.receiveShadow = true; g.add(m); if (!S.empty) g.add(new THREE.Mesh(S.done(), this.mSign)); if (!D3.empty) { const q = new THREE.Mesh(D3.done(), this.mPlain); q.castShadow = true; g.add(q); } if (!HD.empty) g.add(new THREE.Mesh(HD.done(), faceMat())); if (signs.length) g.add(...signs); return g;
   }
 
   /* ---------- trees and street furniture ---------- */
@@ -258,12 +269,12 @@ export class World {
     const R = rng(cx * 7919 + cz * 104729 + 17), out = {}, x0 = cx * CH, z0 = cz * CH, id = this.id, put = (k, x, y, z, s, ry) => (out[k] ||= []).push([x, y, z, s, ry]); const b = this.D.b;
     if (x0 > b[2] + 300 || x0 + CH < b[0] - 300 || z0 > b[3] + 300 || z0 + CH < b[1] - 300) return out;
     const hard = (x, z) => this.solid.get(this.key(x, z))?.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ux + dz * o.uz) < o.a + 1.6 && Math.abs(-dx * o.uz + dz * o.ux) < o.b + 1.6; });
-    const N = id === 'ghat' || this.boat ? 330 : id === 'madurai' ? 60 : 120, grove = Math.sin(cx * 2.1) * Math.cos(cz * 1.7) > .25;
+    const N = id === 'ghat' || this.boat ? 330 : 120, grove = Math.sin(cx * 2.1) * Math.cos(cz * 1.7) > .25;
     for (let i = 0; i < N; i++) {
       const x = x0 + R() * CH, z = z0 + R() * CH, q = this.ground(x, z, 1), s = .75 + R() * .6, t = R(); if (q.r && q.r.o < (id === 'ghat' ? 3.4 : 5.5) || q.rv && q.rv.o < 5 || this.inClear(x, z) || hard(x, z)) continue; if (this.wl != null && q.h < this.wl + 1.2 && this.downstream(x, z) < 8) continue; if (this.spill && Math.hypot(x - this.spill.x, z - this.spill.z) < 130) continue; if (q.r?.w.c === 'dam' && q.r.o < 40) continue;
       if (this.boat) { const up = q.h - this.wl; if (up < 3.2 || up < 9 && t < .75) continue; put(up < 9 ? 'bush' : t < .84 ? 'forest' : 'bush', x, q.h - .3, z, s * (up < 9 ? 1 : 1.25), R() * 6.28); }
       else if (id === 'ghat') { const hi = q.h > 70; put(hi ? (t < .7 ? 'forest' : 'bush') : (t < .25 ? 'palm' : t < .6 ? 'neem' : 'bush'), x, q.h - .2, z, s, R() * 6.28); }
-      else if (id === 'madurai') put(t < .55 ? 'neem' : t < .75 ? 'palm' : 'bush', x, q.h - .1, z, s, R() * 6.28); else put(grove ? (t < .85 ? 'palm' : 'bush') : t < .22 ? 'palm' : t < .55 ? 'neem' : 'bush', x, q.h - .1, z, s, R() * 6.28);
+      else put(grove ? (t < .85 ? 'palm' : 'bush') : t < .22 ? 'palm' : t < .55 ? 'neem' : 'bush', x, q.h - .1, z, s, R() * 6.28);
     }
     // the forest that drowned when the lake was made
     if (this.boat) for (let i = 0; i < 70; i++) { const x = x0 + R() * CH, z = z0 + R() * CH, t = R(), a = R() * 6.28, s = .7 + R() * .7, dep = this.wl - this.base(x, z); if (dep < .5 || dep > 6.5 || Math.sin(x * .013) + Math.cos(z * .017) < .1 || this.downstream(x, z) > 0) continue; const l = this.lane(x, z); if (l && l.d < 26 || this.inClear(x, z)) continue; put(t < .75 ? 'stump' : 'perch', x, this.wl, z, s, a); }
@@ -275,7 +286,7 @@ export class World {
         for (let j = 0; j < k; j++) { const t = (j + .5) / k, x = s.ax + s.dx * t, z = s.az + s.dz * t, y = s.ay + s.dy * t; for (const e of [1, -1]) { const o = w.hw + (dam ? .5 : 1.1), px = x - uz * o * e, pz = z + ux * o * e, r2 = this.road(px, pz); if (r2 && r2.s !== s && r2.o < .2 || dam && this.inClear(px, pz)) continue; if (!dam && this.base(x - uz * 15 * e, z + ux * 15 * e) > y - 1) continue; put(dam ? 'rail' : 'stone', px, y - .1, pz, 1, Math.atan2(-uz, ux)); } }
       } else if (w.rank >= 3 && w.c !== 'dam' && i % 4 === 0 && !s.br && !this.inClear(s.ax, s.az)) { const e = i % 8 ? 1 : -1, x = s.ax - uz * (w.hw + 1.3) * e, z = s.az + ux * (w.hw + 1.3) * e, r = this.road(x, z); if (r && r.o > .6 && !hard(x, z)) put('pole', x, r.y - .2, z, 1, Math.atan2(ux * e, uz * e)); }
     });
-    if (id === 'theni' || id === 'madurai') for (const b of this.bchunks.get(cx + ',' + cz) || []) if (b.shop) { const n = R() < .5 ? 1 + (R() * 3 | 0) : 0, f = b.front, vx = -b.uz * f, vz = b.ux * f; for (let i = 0; i < n; i++) { const a = (R() - .5) * (b.w - 1.5), o = b.d / 2 + 1.9, x = b.x + b.ux * a + vx * o, z = b.z + b.uz * a + vz * o, r = this.road(x, z); if (r && r.o > .5) put('moto', x, r.y - .1, z, 1, Math.atan2(vx, vz) + (R() - .5) * .5); } if (!n && R() < .2) { const o = b.d / 2 + 2, x = b.x + vx * o, z = b.z + vz * o, r = this.road(x, z); if (r && r.o > .9) put('cart', x, r.y - .1, z, 1, Math.atan2(vx, vz)); } }
+    if (id === 'theni') for (const b of this.bchunks.get(cx + ',' + cz) || []) if (b.shop) { const n = R() < .5 ? 1 + (R() * 3 | 0) : 0, f = b.front, vx = -b.uz * f, vz = b.ux * f; for (let i = 0; i < n; i++) { const a = (R() - .5) * (b.w - 1.5), o = b.d / 2 + 1.9, x = b.x + b.ux * a + vx * o, z = b.z + b.uz * a + vz * o, r = this.road(x, z); if (r && r.o > .5) put('moto', x, r.y - .1, z, 1, Math.atan2(vx, vz) + (R() - .5) * .5); } if (!n && R() < .2) { const o = b.d / 2 + 2, x = b.x + vx * o, z = b.z + vz * o, r = this.road(x, z); if (r && r.o > .9) put('cart', x, r.y - .1, z, 1, Math.atan2(vx, vz)); } }
     return out;
   }
   chunkSegs(cx, cz) { if (!this.cs) { this.cs = new Map(); for (const s of this.segs) { const k = Math.floor(s.ax / CH) + ',' + Math.floor(s.az / CH); let L = this.cs.get(k); if (!L) this.cs.set(k, L = []); L.push(s); } } return this.cs.get(cx + ',' + cz) || []; }
@@ -298,9 +309,13 @@ export class World {
   // trees near the rider are detailed and cast shadows, the rest are simple
   plant(want, x, z) {
     const n = {}, up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4, q = new THREE.Quaternion, p = new THREE.Vector3, sc = new THREE.Vector3; for (const k in this.kinds) n[k] = 0;
-    for (const [i, j] of want) { const c = this.chunks.get(i + ',' + j); if (!c) continue; for (const k in c.s) { const F = this.kinds[k + 'Far'], small = !F && k !== 'pole' && k !== 'rail' && k !== 'stone'; for (const [a, b, d, s, r] of c.s[k]) { const D = (a - x) ** 2 + (d - z) ** 2; if (small && D > 2e5) continue; const t = F && (D > 8100 || n[k] >= this.kinds[k].instanceMatrix.count) ? k + 'Far' : k; if (n[t] >= this.kinds[t].instanceMatrix.count) continue; this.kinds[t].setMatrixAt(n[t]++, m.compose(p.set(a, b, d), q.setFromAxisAngle(up, r), sc.set(s, s, s))); } } }
+    for (const [i, j] of want) { const c = this.chunks.get(i + ',' + j); if (!c) continue; for (const k in c.s) { const F = this.kinds[k + 'Far'], small = !F && k !== 'pole' && k !== 'rail' && k !== 'stone'; for (const [a, b, d, s, r] of c.s[k]) { const D = (a - x) ** 2 + (d - z) ** 2; if (small && D > (k === 'moto' ? this.lite ? 9e3 : 2e4 : this.lite ? 6e4 : 2e5)) continue; const t = F && (D > 8100 || n[k] >= this.kinds[k].instanceMatrix.count) ? k + 'Far' : k; if (n[t] >= this.kinds[t].instanceMatrix.count) continue; this.kinds[t].setMatrixAt(n[t]++, m.compose(p.set(a, b, d), q.setFromAxisAngle(up, r), sc.set(s, s, s))); } } }
     for (const k in n) { this.kinds[k].count = n[k]; this.kinds[k].instanceMatrix.needsUpdate = true; }
   }
+  // small things far away are not worth drawing: note where each one is, then show only the near ones
+  sortSmall() { const L = this.small = [], S = new THREE.Sphere, V = new THREE.Vector3; this.group.updateMatrixWorld(true); const ball = o => { let c = null, r = 0; o.traverse(q => { if (!q.isMesh || !q.geometry) return; if (q.isInstancedMesh) { q.computeBoundingSphere(); S.copy(q.boundingSphere); } else { q.geometry.boundingSphere || q.geometry.computeBoundingSphere(); S.copy(q.geometry.boundingSphere); } S.applyMatrix4(q.matrixWorld); if (!c) { c = S.center.clone(); r = S.radius; } else r = Math.max(r, V.copy(S.center).distanceTo(c) + S.radius); }); return c && { x: c.x, z: c.z, r }; };
+    const skip = new Set([...(this.moor || []).map(m => m.g), ...Object.values(this.kinds || {})]), visit = g => { for (const o of g.children) { if (skip.has(o) || !o.visible || o.userData.own || o.isLight || o.frustumCulled === false) continue; const f = o.userData.folk, b = ball(o); if (!b) continue; if (!f && o.isGroup && o.children.length > 25 && b.r > 25) { visit(o); continue; } if (f || b.r < 12) L.push({ o, x: b.x, z: b.z, R: (f ? 150 : Math.min(420, Math.max(120, 70 + b.r * 42))) * (this.lite ? .7 : 1) }); } }; visit(this.group); }
+  thin(x, z) { for (const q of this.small || []) q.o.visible = !q.o.userData.gone && Math.hypot(q.x - x, q.z - z) < q.R; }
   // pushes a circle out of walls; returns true when something was hit
   collide(p, r) { let hit = false; for (const o of this.solid.get(this.key(p.x, p.z)) || []) { if (p.y > o.top || o.lo != null && p.y + 1.55 < o.lo) continue; const dx = p.x - o.x, dz = p.z - o.z, a = dx * o.ux + dz * o.uz, b = -dx * o.uz + dz * o.ux, ex = o.a + r - Math.abs(a), ez = o.b + r - Math.abs(b); if (ex > 0 && ez > 0) { hit = true; if (ex < ez) { const s = a < 0 ? -ex : ex; p.x += o.ux * s; p.z += o.uz * s; } else { const s = b < 0 ? -ez : ez; p.x -= o.uz * s; p.z += o.ux * s; } } } return hit; }
   blocked(x, y, z) { for (const o of this.solid.get(this.key(x, z)) || []) { if (y > o.top + .3 || o.lo != null && y < o.lo - .2) continue; const dx = x - o.x, dz = z - o.z; if (Math.abs(dx * o.ux + dz * o.uz) < o.a + .3 && Math.abs(-dx * o.uz + dz * o.ux) < o.b + .3) return true; } return false; }

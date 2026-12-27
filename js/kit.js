@@ -42,10 +42,11 @@ export class Geo {
   addM(g, k, m) {
     if (g === SPH || g === CYL8) { const e = m.elements, q = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[8], e[9], e[10])); if (g === SPH) g = this.lo || q < .075 ? SPH_XS : q < .22 ? SPH_S : SPH; else if (this.lo) g = CYL_S; }
     const s = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m); k = k.isColor ? k : col(k);
+    const K = g.attributes.color;
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
       v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
-      this.c.push(k.r, k.g, k.b); U ? this.u.push(U.getX(i), U.getY(i)) : this.u.push(0, 0);
+      K ? this.c.push(k.r * K.getX(i), k.g * K.getY(i), k.b * K.getZ(i)) : this.c.push(k.r, k.g, k.b); U ? this.u.push(U.getX(i), U.getY(i)) : this.u.push(0, 0);
     }
     if (g.index) for (let i = 0; i < g.index.count; i++) this.i.push(s + g.index.getX(i)); else for (let i = 0; i < P.count; i++) this.i.push(s + i);
     return this;
@@ -56,6 +57,14 @@ export class Geo {
     const m = new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(r, L, r));
     return this.addM(CYL[seg] || (CYL[seg] = new THREE.CylinderGeometry(1, 1, 1, seg)), k, m);
   }
+  // a limb that narrows from r0 at a to r1 at b
+  limb(a, b, r0, r1, k, seg = 8) {
+    if (this.lo) seg = 5; const q = Math.max(.2, Math.round(r1 / r0 * 20) / 20), A = new THREE.Vector3(...a), B = new THREE.Vector3(...b), d = B.clone().sub(A), L = d.length();
+    return this.addM(CYL[seg + '_' + q] ||= new THREE.CylinderGeometry(q, 1, 1, seg), k, new THREE.Matrix4().compose(A.add(B).multiplyScalar(.5), new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.normalize()), new THREE.Vector3(r0, L, r0)));
+  }
+  // for things that walk: each corner remembers how far it is from the middle of its own body, and its step
+  tag(from, ox = 0, step = 0, f = null) { for (let i = from; i < this.p.length / 3; i++) { this.u[i * 2] = f ? f(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]) : this.p[i * 3] - ox; this.u[i * 2 + 1] = step; } return this; }
+  get count() { return this.p.length / 3; }
   get empty() { return !this.i.length; }
   done() {
     const g = new THREE.BufferGeometry(), f = a => new THREE.BufferAttribute(new Float32Array(a), 3);
@@ -64,6 +73,13 @@ export class Geo {
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
     g.computeBoundingSphere(); return g;
   }
+}
+// a closed skin: at(v, t) is the point v of the way up at angle t (0 is the front), shade(v, t) darkens the folds
+export function skin(J, n, at, shade) {
+  const p = [], c = [], u = [], x = []; for (let j = 0; j <= J; j++) for (let i = 0; i <= n; i++) { const t = (i % n) / n * 6.28318, v = j / J, s = shade ? shade(v, t > 3.14159 ? t - 6.28318 : t) : 1; p.push(...at(v, t > 3.14159 ? t - 6.28318 : t)); c.push(s, s, s); u.push(0, 0); }
+  for (let j = 0; j < J; j++) for (let i = 0; i < n; i++) { const a = j * (n + 1) + i, b = a + n + 1; x.push(a, a + 1, b, b, a + 1, b + 1); }
+  const g = new THREE.BufferGeometry; g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.setIndex(x); g.computeVertexNormals();
+  const N = g.attributes.normal; for (let j = 0; j <= J; j++) { const a = j * (n + 1), b = a + n; for (let k = 0; k < 3; k++) N.array[a * 3 + k] = N.array[b * 3 + k] = (N.array[a * 3 + k] + N.array[b * 3 + k]) / 2; } return g;
 }
 const CYL = {}, SPH_S = new THREE.SphereGeometry(1, 9, 6), SPH_XS = new THREE.SphereGeometry(1, 6, 4), CYL_S = new THREE.CylinderGeometry(1, 1, 1, 7);
 export const SPH = new THREE.SphereGeometry(1, 12, 8), ICO = new THREE.IcosahedronGeometry(1, 1), CONE = new THREE.ConeGeometry(1, 1, 8), CYL8 = new THREE.CylinderGeometry(1, 1, 1, 10);
@@ -88,11 +104,19 @@ export function makeTextures() {
   T.roadA = road(true); T.roadB = road(false);
   // Facades: eight rows, each row one storey tall and four bays wide.
   const R = 128, rows = 8, glow = document.createElement('canvas'); glow.width = 512; glow.height = R * rows; const e = glow.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, R * rows);
-  T.facade = paint(512, R * rows, g => {
+  T.facade = paint(1024, R * rows * 2, g => { g.scale(2, 2);
     g.fillStyle = '#fff'; g.fillRect(0, 0, 512, R * rows); const r = rng(11);
-    const win = (x, y, w, h, frame = '#6b4a33') => { g.fillStyle = frame; g.fillRect(x - 4, y - 4, w + 8, h + 8); g.fillStyle = '#26333c'; g.fillRect(x, y, w, h); g.fillStyle = 'rgba(190,215,225,.35)'; g.fillRect(x, y, w / 2 - 2, h); g.strokeStyle = '#d9d4c5'; g.lineWidth = 1.5; for (let i = 1; i < 6; i++) { g.beginPath(); g.moveTo(x + w * i / 6, y); g.lineTo(x + w * i / 6, y + h); g.stroke(); } g.beginPath(); g.moveTo(x, y + h / 2); g.lineTo(x + w, y + h / 2); g.stroke(); g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(x - 10, y - 14, w + 20, 7); g.fillStyle = '#f3efe4'; g.fillRect(x - 10, y - 17, w + 20, 5); if (r() < .6) { e.fillStyle = r() < .7 ? '#ffcf7a' : '#cfe6ff'; e.fillRect(x, y, w, h); } };
+    const win = (x, y, w, h, frame = '#6b4a33') => {
+      // stains below the sill, frame, glass with curtain, bars, one shutter open against the wall
+      const s = g.createLinearGradient(0, y + h, 0, y + h + 34); s.addColorStop(0, 'rgba(60,50,35,.2)'); s.addColorStop(1, 'rgba(60,50,35,0)'); g.fillStyle = s; for (const u of [-3, w * .3, w - 5]) g.fillRect(x + u, y + h + 6, 6 + r() * 7, 34);
+      g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x - 5, y - 6, w + 13, h + 13); g.fillStyle = frame; g.fillRect(x - 5, y - 5, w + 10, h + 10); g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(x - 5, y - 5, w + 10, 1.5); g.fillRect(x - 5, y - 5, 1.5, h + 10); const q = g.createLinearGradient(0, y, 0, y + h); q.addColorStop(0, '#10171c'); q.addColorStop(1, '#33434c'); g.fillStyle = q; g.fillRect(x, y, w, h);
+      if (r() < .6) { const c = ['#a8443c', '#4f7f8f', '#c9a25a', '#5d7a4a', '#8a5a80'][r() * 5 | 0]; g.globalAlpha = .75; for (let i = 0; i < 5; i++) { g.fillStyle = c; g.fillRect(x + i * w * .09, y, w * .08, h); g.fillStyle = 'rgba(0,0,0,.25)'; g.fillRect(x + i * w * .09 + w * .055, y, w * .025, h); } g.globalAlpha = 1; } g.fillStyle = 'rgba(200,225,235,.2)'; g.beginPath(); g.moveTo(x + w * .5, y); g.lineTo(x + w * .9, y); g.lineTo(x + w * .55, y + h); g.lineTo(x + w * .15, y + h); g.fill();
+      g.fillStyle = frame; g.fillRect(x + w / 2 - 1.5, y, 3, h); for (let i = 1; i < 9; i++) { g.fillStyle = '#c9c4b5'; g.fillRect(x + w * i / 9 - .6, y, 1.2, h); g.fillStyle = 'rgba(0,0,0,.4)'; g.fillRect(x + w * i / 9 + .6, y, .7, h); } g.fillStyle = '#c9c4b5'; for (const v of [.33, .66]) g.fillRect(x, y + h * v, w, 1.4); g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(x - 8, y + h + 9, w + 16, 3); g.fillStyle = '#efe9da'; g.fillRect(x - 8, y + h + 5, w + 16, 5);
+      if (r() < .6) { e.fillStyle = r() < .7 ? '#ffcf7a' : '#cfe6ff'; e.fillRect(x, y, w, h); } };
+    // plaster: blotches and hairline cracks, so a wall is never one flat colour
+    for (let i = 0; i < 900; i++) { const x = r() * 512, y = r() * 7 * R, a = 6 + r() * 26; g.fillStyle = r() < .6 ? `rgba(70,60,40,${.012 + r() * .022})` : `rgba(255,255,255,${.05 + r() * .1})`; g.beginPath(); g.ellipse(x, y, a, a * (.3 + r() * .6), r() * 3, 0, 7); g.fill(); } g.strokeStyle = 'rgba(60,50,40,.13)'; g.lineWidth = .6; for (let i = 0; i < 34; i++) { let x = r() * 512, y = r() * 7 * R; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) g.lineTo(x += (r() - .5) * 14, y += r() * 11); g.stroke(); }
     for (let row = 0; row < rows; row++) {
-      const y = row * R; g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, y + R - 5, 512, 5); g.fillStyle = 'rgba(0,0,0,.045)'; for (let i = 0; i < 14; i++) g.fillRect(r() * 512, y + r() * 40, 2 + r() * 5, 30 + r() * 60);
+      const y = row * R; g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, y + R - 5, 512, 5); for (let i = 0; i < 22; i++) { const L = 25 + r() * 70, q = g.createLinearGradient(0, y, 0, y + L); q.addColorStop(0, `rgba(50,45,35,${.05 + r() * .1})`); q.addColorStop(1, 'rgba(50,45,35,0)'); g.fillStyle = q; g.fillRect(r() * 512, y, 2 + r() * 9, L); }
       for (let b = 0; b < 4; b++) {
         const x = b * 128;
         if (row === 0) win(x + 36, y + 40, 56, 52);
@@ -110,6 +134,7 @@ export function makeTextures() {
         if (row === 6) { g.fillStyle = '#2f5870'; g.fillRect(x + 4, y + 12, 120, 104); g.fillStyle = 'rgba(200,230,245,.4)'; g.fillRect(x + 4, y + 12, 60, 50); g.fillStyle = '#d5dade'; g.fillRect(x + 62, y + 12, 4, 104); g.fillRect(x + 4, y + 62, 120, 4); if (b !== 2) { e.fillStyle = '#d8ecff'; e.fillRect(x + 4, y + 12, 120, 50); } }
       }
     }
+    g.fillStyle = '#fff'; g.fillRect(14, 4 * R + 62, 26, 26); // the plain patch that untextured parts use
     // temple wall stripes
     for (let i = 0; i < 16; i++) { g.fillStyle = i % 2 ? '#fff' : '#c8372b'; g.fillRect(i * 32, 7 * R, 32, R); }
   });
@@ -124,8 +149,10 @@ export function makeTextures() {
   return T;
 }
 // A name board drawn on a canvas.
-export function board(lines, { w = 8, h = 2, bg = '#0a6b3d', fg = '#fff', edge = '#fff' } = {}) {
+// both faces of a board in one piece, so the graphics card is asked only once
+const twoSided = (w, h, one) => { const g = new THREE.BufferGeometry, a = w / 2, b = h / 2, P = [-a, b, 0, a, b, 0, -a, -b, 0, a, -b, 0], N = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], U = [0, 1, 1, 1, 0, 0, 1, 0], I = [0, 2, 1, 2, 3, 1]; if (!one) { P.push(a, b, -.12, -a, b, -.12, a, -b, -.12, -a, -b, -.12); N.push(0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1); U.push(...U); I.push(4, 6, 5, 6, 7, 5); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; };
+export function board(lines, { one = false, w = 8, h = 2, bg = '#0a6b3d', fg = '#fff', edge = '#fff' } = {}) {
   const k = Math.min(128, 1024 / w), t = paint(Math.round(w * k), Math.round(h * k), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = edge; g.lineWidth = H * .03; g.strokeRect(H * .05, H * .05, W - H * .1, H * .9); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = lines.length; lines.forEach((s, i) => { g.font = `800 ${H * .74 / n}px ${FONT}`; g.fillText(s, W / 2, H * (.12 + .76 * (i + .56) / n), W * .9); }); });
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .12, side: THREE.FrontSide }));
-  const back = new THREE.Mesh(m.geometry, m.material); back.rotation.y = Math.PI; back.position.z = -.12; m.add(back); return m;
+  const m = new THREE.Mesh(twoSided(w, h, one), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .12, side: THREE.FrontSide }));
+  return m;
 }

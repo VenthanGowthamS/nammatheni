@@ -1,13 +1,16 @@
 // One riding area: terrain, roads, water, buildings and trees, streamed around the rider.
 import * as THREE from 'three';
 import { Geo, clamp, lerp, smooth, rng, pick, col, SPH, ICO, CYL8, board } from './kit.js';
-import { vmat, parkedGeo } from './vehicles.js';
+import { vmat, parkedGeo, PARKED } from './vehicles.js';
 import { grand } from './town.js';
 import { faceMat } from './people.js';
+import { growAll, sortOf, TREES } from './trees.js';
+import { HILLY, tea, shola, lay, teaPatch, teaNear } from './hills.js';
+import { nameShops, uvOf, signSheet } from './shops.js';
 const ICO0 = new THREE.IcosahedronGeometry(1, 0);
 
 export const WIDTH = { trunk: 10, primary: 9, secondary: 8, tertiary: 7, unclassified: 5.5, residential: 5, living_street: 4.5, pedestrian: 7, dam: 7, boat: 24 };
-const id_bridges = ['theni', 'dam', 'ghat', 'veerapandi'];
+const id_bridges = ['theni', 'dam', 'ghat', 'veerapandi', 'munnar', 'suruli'];
 const RANK = { trunk: 6, dam: 6, primary: 5, secondary: 4, tertiary: 3, unclassified: 2, residential: 1, living_street: 1, pedestrian: 1, boat: 3 };
 const CH = 320, CELL = 10, HC = 40, FLAT = 7.5;
 const PASTEL = ['#f4ead2', '#f7d9c4', '#cfe5d6', '#f6e39a', '#cfdff0', '#f3c6cf', '#fbf7ee', '#dfe8b8', '#f0b98d', '#b9dcd9', '#e8d3ea', '#ffffff'];
@@ -101,7 +104,8 @@ export class World {
     this.hole = { value: new THREE.Vector4(1, 1, -1, -1) };
     this.mCoarse = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.ground });
     const cut = (m, box) => { m.onBeforeCompile = s => { s.uniforms.hole = box; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;uniform vec4 hole;').replace('#include <clipping_planes_fragment>', 'if(vW.x>hole.x&&vW.z>hole.y&&vW.x<hole.z&&vW.z<hole.w)discard;'); }; };
-    cut(this.mCoarse, this.hole); const g = this.D.grid; cut(this.mFar, { value: new THREE.Vector4(g.x + 40, g.z + 40, g.x + g.s * (g.nx - 1) - 40, g.z + g.s * (g.nz - 1) - 40) });
+    cut(this.mCoarse, this.hole); if (this.id === 'munnar') { const rows = (m, old) => { m.onBeforeCompile = s => { old?.(s); if (!old) { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvW=(modelMatrix*vec4(position,1.)).xyz;'); s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vW;'); } s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+    {float k=smoothstep(.05,.13,vColor.g-vColor.r*1.15)*smoothstep(.16,.28,vColor.g);for(int i=0;i<2;i++){float q=vW.y/(i<1?.6:4.2),w=fwidth(q);diffuseColor.rgb*=1.-k*(i<1?.5:.34)*clamp(1.25-w*1.6,0.,1.)*(1.-smoothstep(.1,.24,abs(fract(q)-.5)));}}`); }; m.customProgramCacheKey = () => old ? 'teaC' : 'teaG'; }; rows(this.mGround); rows(this.mCoarse, this.mCoarse.onBeforeCompile); } const g = this.D.grid; cut(this.mFar, { value: new THREE.Vector4(g.x + 40, g.z + 40, g.x + g.s * (g.nx - 1) - 40, g.z + g.s * (g.nz - 1) - 40) });
     const cutFar = this.mFar.onBeforeCompile; this.mFar.onBeforeCompile = s => { cutFar(s); s.fragmentShader = s.fragmentShader.replace('#include <fog_fragment>', 'float ff=min(.8,1.-exp(-fogDensity*fogDensity*vFogDepth*vFogDepth*.3));gl_FragColor.rgb=mix(gl_FragColor.rgb,mix(fogColor,vec3(.42,.52,.66)*dot(fogColor,vec3(.33)),.55),ff);'); };
     this.mRoadA = new THREE.MeshLambertMaterial({ map: t.roadA, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.mRoadB = new THREE.MeshLambertMaterial({ map: t.roadB, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
@@ -135,12 +139,14 @@ export class World {
   }
   tint(x, z, h, slope, r, rv, out) {
     const n = Math.sin(x * .011 + 3) * Math.cos(z * .013) + .5 * Math.sin(x * .037 + z * .029); let c;
-    if (this.id === 'ghat') { const e = clamp((h - 60) / 500, 0, 1); c = out.copy(col('#8d8350')).lerp(col('#3f6b2c'), smooth(e * 1.6 + n * .25)); if (slope > .75) c.lerp(col('#7c6a58'), clamp((slope - .75) * 1.6, 0, .85)); }
+    if (this.id === 'munnar') { const t = shola(x, z) ? 0 : 1; c = out.copy(col('#2f5a2a')).lerp(col(n > .3 ? '#74a53c' : '#689a38'), t); if (slope > .85) c.lerp(col('#4a6a34'), clamp((slope - .85) * 2, 0, .9)); }
+    else if (this.id === 'suruli') { const e = clamp((h - 28) / 110, 0, 1); c = out.copy(col('#8f9a4a')).lerp(col('#3a6a2c'), smooth(e * 1.7 + n * .25)); if (slope > .8) c.lerp(col('#75685a'), clamp((slope - .8) * 1.5, 0, .8)); }
+    else if (this.id === 'ghat') { const e = clamp((h - 60) / 500, 0, 1); c = out.copy(col('#8d8350')).lerp(col('#3f6b2c'), smooth(e * 1.6 + n * .25)); if (slope > .75) c.lerp(col('#7c6a58'), clamp((slope - .75) * 1.6, 0, .85)); }
     else if (this.boat) { c = out.copy(col('#86a045')).lerp(col('#3d6a2c'), smooth((h - this.wl - 5) / 45 + n * .3)); if (slope > .8) c.lerp(col('#6f6250'), clamp((slope - .8) * 1.3, 0, .7)); if (h < this.wl + 2.6 && this.downstream(x, z) < 0) c.lerp(col('#a3683f'), .85 * smooth((this.wl + 2.9 - h) / 1.6)); return c; }
     else { c = out.copy(col('#b59a68')).lerp(col(n > .55 ? '#6f9a3a' : '#9a9a4e'), clamp(.5 + n * .55, 0, 1)); }
     if (rv && rv.o < 8) c.lerp(col('#d8c394'), smooth((10 - rv.o) / 10) * .9);
     if (this.wl != null && h < this.wl + 3 && !(r && r.o < 12) && this.downstream(x, z) < 0) c.lerp(col('#a88b5c'), .8);
-    if (r) c.lerp(col(this.id === 'ghat' && r.w.fence ? '#8f7c5e' : '#bfa67c'), smooth((16 - r.o) / 14) * .85);
+    if (r) c.lerp(col(this.id === 'ghat' && r.w.fence ? '#8f7c5e' : this.id === 'munnar' ? '#9c7a55' : '#bfa67c'), smooth(((this.id === 'munnar' ? 9 : 16) - r.o) / (this.id === 'munnar' ? 6 : 14)) * .85);
     return c;
   }
   sheet(x0, z0, nx, nz, s, dy = 0) {
@@ -156,7 +162,7 @@ export class World {
   coarse() { const g = this.D.grid; this.add(this.sheet(g.x, g.z, g.nx - 1, g.nz - 1, g.s, -.5), this.mCoarse, [0, 0]); }
   farHills() {
     const F = this.D.far, n = F.n, P = [], C = [], I = [], half = (n - 1) / 2, c = new THREE.Color; let last = 0;
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = F.h[j * n + i] ?? last; last = h; P.push((i - half) * F.s, h - 14, (j - half) * F.s); c.copy(col('#93905a')).lerp(col('#4c6e3c'), smooth(h / 700)); C.push(c.r, c.g, c.b); if (i < n - 1 && j < n - 1) { const a = j * n + i; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } }
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const h = F.h[j * n + i] ?? last; last = h; P.push((i - half) * F.s, h - 14, (j - half) * F.s); c.copy(col(this.id === 'munnar' ? '#5f8a40' : '#93905a')).lerp(col(this.id === 'munnar' ? '#416338' : '#4c6e3c'), smooth(h / 700)); C.push(c.r, c.g, c.b); if (i < n - 1 && j < n - 1) { const a = j * n + i; I.push(a, a + n, a + 1, a + 1, a + n, a + n + 1); } }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(C, 3)); g.setIndex(I); g.computeVertexNormals(); this.add(g, this.mFar, [0, 0]);
   }
   water() {
@@ -178,7 +184,7 @@ export class World {
   addSolid(x, z, w, d, ux = 1, uz = 0, top = 99) { const b = { x, z, a: w / 2, b: d / 2, ux, uz, top }, r = Math.hypot(w, d) / 2 + 3; this.each(x - r, z - r, x + r, z + r, k => { let L = this.solid.get(k); if (!L) this.solid.set(k, L = []); L.push(b); }); return b; }
   addWall(x, z, w, d, ux, uz, lo, hi) { const b = this.addSolid(x, z, w, d, ux, uz, hi); b.lo = lo; return b; }
   houses() {
-    const R = rng(91), list = this.D.buildings || [], id = this.id, town = id === 'theni' ? [250, 0, 2600] : id === 'dam' ? [900, -500, 1500] : id === 'veerapandi' ? [-420, 330, 1300] : [6100, 2100, 1500]; this.bchunks = new Map(); if (this.boat) return;
+    const R = rng(91), list = this.D.buildings || [], id = this.id, town = id === 'theni' ? [250, 0, 2600] : id === 'dam' ? [900, -500, 1500] : id === 'veerapandi' ? [-420, 330, 1300] : id === 'munnar' ? [-640, -250, 850] : id === 'suruli' ? [640, 150, 900] : [6100, 2100, 1500]; this.bchunks = new Map(); if (this.boat) return;
     const hits = (x, z, a, b, ux, uz) => { const L = new Set; this.each(x - 16, z - 16, x + 16, z + 16, k => this.solid.get(k)?.forEach(o => L.add(o))); for (const o of L) { let sep = false; const dx = o.x - x, dz = o.z - z; for (const [px, pz] of [[ux, uz], [-uz, ux], [o.ux, o.uz], [-o.uz, o.ux]]) { const p = Math.abs(dx * px + dz * pz), q = a * Math.abs(ux * px + uz * pz) + b * Math.abs(-uz * px + ux * pz), s = o.a * Math.abs(o.ux * px + o.uz * pz) + o.b * Math.abs(-o.uz * px + o.ux * pz); if (p > q + s - .2) { sep = true; break; } } if (!sep) return true; } return false; };
     const C = this.D.crest, free = (x, z, a, b, ux, uz, gap) => { if (C && C.some(c => Math.hypot(c[0] - x, c[1] - z) < 55)) return false; if (this.wl != null && this.base(x, z) < this.wl + 2 && this.downstream(x, z) < 0) return false; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1], [0, 0], [0, 1], [0, -1]]) { const px = x + ux * s * a - uz * t * b, pz = z + uz * s * a + ux * t * b, r = this.road(px, pz); if (r && r.o < gap) return false; const v = this.river(px, pz); if (v && v.o < 6) return false; } return true; };
     const nearRail = (x, z) => this.rail && this.rail.some(p => Math.abs(p[0] - x) < 14 && Math.abs(p[2] - z) < 14);
@@ -195,9 +201,9 @@ export class World {
           const a = w.p[i], b = w.p[i + 1], dx = this.nx[b] - this.nx[a], dz = this.nz[b] - this.nz[a], L = Math.hypot(dx, dz) || 1, ux = dx / L, uz = dz / L;
           while (next < at + L) {
             const bw = 7 + R() * (big ? 8 : 5), bd = 8 + R() * 6, t = next - at + bw / 2, set = w.hw + (big ? 3.4 : 1.6) + R() * (big ? 1.5 : 2.5) + bd / 2, x = this.nx[a] + ux * t - uz * set * side, z = this.nz[a] + uz * t + ux * set * side, dt = Math.hypot(x - town[0], z - town[1]);
-            const dens = clamp(1.25 - dt / town[2], .1, 1) * (w.rank === 2 ? .45 : id === 'dam' ? (w.rank === 1 ? .7 : .12) : .93);
+            const dens = clamp(1.25 - dt / town[2], id === 'munnar' ? .015 : id === 'suruli' ? .05 : .1, 1) * (w.rank === 2 ? .45 : id === 'dam' ? (w.rank === 1 ? .7 : .12) : .93);
             next += bw + (R() < .25 ? 3 + R() * 6 : .4);
-            if (R() > dens || this.inClear(x, z, 5) || !free(x, z, bw / 2, bd / 2, ux, uz, 1) || hits(x, z, bw / 2, bd / 2, ux, uz) || nearRail(x, z)) continue;
+            if (R() > dens || HILLY(id) && id !== 'ghat' && Math.abs(this.base(x + uz * bd / 2, z - ux * bd / 2) - this.base(x - uz * bd / 2, z + ux * bd / 2)) > 4 || this.inClear(x, z, 5) || !free(x, z, bw / 2, bd / 2, ux, uz, 1) || hits(x, z, bw / 2, bd / 2, ux, uz) || nearRail(x, z)) continue;
             const core = dt < 1100; put(x, z, bw, bd, ux, uz, 1 + (R() * (big ? (core ? 4 : 2.6) : core ? 2.8 : 2) | 0), -side, big ? R() < .85 : R() < (core ? .22 : .06));
           }
           at += L;
@@ -205,10 +211,10 @@ export class World {
       }
     }
     // hospitals, clinics and hotels that the map knows by name
-    const all = [...this.bchunks.values()].flat(); for (const [name, kind, x, z] of this.D.pois || []) { let b = null, bd = 48; for (const q of all) { if (q.name) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } if (b) { b.name = { en: name, kind }; b.shop = true; } }
+    const all = [...this.bchunks.values()].flat(); for (const [name, kind, x, z] of this.D.pois || []) { let b = null, bd = 48; for (const q of all) { if (q.name) continue; const d = Math.hypot(q.x - x, q.z - z); if (d < bd) { bd = d; b = q; } } if (b) { b.name = { en: name, kind }; b.shop = true; } } nameShops(this, all);
   }
   houseMesh(L) {
-    const signs = [], G = new Geo, S = new Geo, D3 = new Geo, HD = new Geo, lite = this.lite, shade = (a, b) => { const c = G.c, o = c.length - 12; for (let i = 0; i < 12; i++) c[o + i] *= i < 6 ? a : b; }, row = r => [1 - (r + 1) / 8 + .002, 1 - r / 8 - .002];
+    const ST = L.filter(b => b.shop && b.sg && !b.name), signs = [], G = new Geo, S = new Geo, D3 = new Geo, HD = new Geo, lite = this.lite, shade = (a, b) => { const c = G.c, o = c.length - 12; for (let i = 0; i < 12; i++) c[o + i] *= i < 6 ? a : b; }, row = r => [1 - (r + 1) / 8 + .002, 1 - r / 8 - .002];
     for (const b of L) {
       const R = rng(b.seed), k = col(pick(R, PASTEL)), { x, z, w, d, ux, uz } = b, vx = -uz, vz = ux, f = b.front; let y = 1e9; for (const [s, t] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) y = Math.min(y, this.ground(x + ux * s * w / 2 + vx * t * d / 2, z + uz * s * w / 2 + vz * t * d / 2)); y -= .3;
       const n = Math.max(1, b.floors), H = 3.3, glass = b.shop && n > 2 && R() < .35, off = (R() * 4 | 0) / 4, base = .55, white = col('#fff');
@@ -241,40 +247,38 @@ export class World {
         if (!lite && Q() < .22) { const p = [x - ux * w * .3 + vx * d * .32 * f, z - uz * w * .3 + vz * d * .32 * f]; D3.tube([p[0], top, p[1]], [p[0], top + 1.3, p[1]], .03, '#8a8f8c', 4); D3.add(SPH, '#d9dde0', p[0], top + 1.4, p[1], .9, 2.2, 0, .42, .09, .42); }
       }
       if (b.name) { const n = b.name, K = n.style || (n.kind === 'food' ? { bg: '#c8102e', fg: '#ffe27a', edge: '#ffe27a' } : { bg: '#fff', fg: '#0a6b3d', edge: '#0a6b3d' }), bw = n.grand ? w * .8 : Math.min(w - .3, n.ta ? 11 : 9), o = d / 2 + (/hotel|lodge/.test(n.grand) ? 1.4 : .75), m = b.sign ||= board(n.ta ? [n.ta, n.en] : [n.en], { w: bw, h: n.grand ? 2.4 : n.ta ? 2.1 : 1.15, ...K }); m.position.set(x + vx * o * f, y + base + H + (n.ta ? 1.4 : .75), z + vz * o * f); m.rotation.y = Math.atan2(vx * f, vz * f); signs.push(m); }
-      if (b.shop && !b.name?.grand) { const D = d / 2 * f, o = 1.3 * f, sy = y + base + H - .15, sg = this.T.signUV(R() * this.T.signCount | 0); if (!b.name?.key) S.wall(x + vx * (D + .3 * f), z + vz * (D + .3 * f), vx * f, vz * f, Math.min(w / 2 - .2, 5), sy, sy + 1.25, '#fff', sg); const a = (s, t, yy) => [x + ux * s * w / 2 * f + vx * t, yy, z + uz * s * w / 2 * f + vz * t], aw = col(pick(R, ['#c8102e', '#2a7fb8', '#e8a91c', '#3a8a56'])); G.quad(a(1, D + o, sy - .75), a(-1, D + o, sy - .75), a(-1, D, sy - .05), a(1, D, sy - .05), [0, 1, 0], aw, pu); G.quad(a(-1, D + o, sy - .8), a(1, D + o, sy - .8), a(1, D, sy - .1), a(-1, D, sy - .1), [0, -1, 0], aw, pu); }
+      if (b.shop && !b.name?.grand) { const D = d / 2 * f, o = 1.3 * f, sy = y + base + H - .15, sg = (R(), uvOf(ST.indexOf(b), ST.length)); if (!b.name) S.wall(x + vx * (D + .3 * f), z + vz * (D + .3 * f), vx * f, vz * f, Math.min(w / 2 - .2, 5), sy, sy + 1.25, '#fff', sg); const a = (s, t, yy) => [x + ux * s * w / 2 * f + vx * t, yy, z + uz * s * w / 2 * f + vz * t], aw = col(pick(R, ['#c8102e', '#2a7fb8', '#e8a91c', '#3a8a56'])); G.quad(a(1, D + o, sy - .75), a(-1, D + o, sy - .75), a(-1, D, sy - .05), a(1, D, sy - .05), [0, 1, 0], aw, pu); G.quad(a(-1, D + o, sy - .8), a(1, D + o, sy - .8), a(1, D, sy - .1), a(-1, D, sy - .1), [0, -1, 0], aw, pu); }
     }
-    const g = new THREE.Group, m = new THREE.Mesh(G.done(), this.mBuild); m.castShadow = m.receiveShadow = true; g.add(m); if (!S.empty) g.add(new THREE.Mesh(S.done(), this.mSign)); if (!D3.empty) { const q = new THREE.Mesh(D3.done(), this.mPlain); q.castShadow = true; g.add(q); } if (!HD.empty) g.add(new THREE.Mesh(HD.done(), faceMat())); if (signs.length) g.add(...signs); return g;
+    const g = new THREE.Group, m = new THREE.Mesh(G.done(), this.mBuild); m.castShadow = m.receiveShadow = true; g.add(m); if (!S.empty) { const mt = this.mSign.clone(), q = new THREE.Mesh(S.done(), mt), sg = g.userData.sg = { near: null, paint: near => { sg.near = near; mt.map?.dispose(); mt.map = mt.emissiveMap = signSheet(ST, near ? lite ? 224 : 320 : 104); } }; mt.map = null; sg.paint(false); q.onBeforeRender = () => { mt.emissiveIntensity = this.mSign.emissiveIntensity; }; q.userData.sheet = 1; g.add(q); } if (!D3.empty) { const q = new THREE.Mesh(D3.done(), this.mPlain); q.castShadow = true; g.add(q); } if (!HD.empty) g.add(new THREE.Mesh(HD.done(), faceMat())); if (signs.length) g.add(...signs); return g;
   }
 
   /* ---------- trees and street furniture ---------- */
+  // rows of tea bushes, worked out only for the squares close to the rider
+  teaRows(cx, cz) {
+    const R = rng(cx * 131 + cz * 977 + 5), L = [], DX = 7, DZ = 5.16, b = this.D.b; for (let i = 0; i < CH / DX; i++) for (let j = 0; j < CH / DZ; j++) { const x = cx * CH + (i + .5) * DX, z = cz * CH + (j + .5) * DZ; if (Math.abs(x) > b[2] + 200 || Math.abs(z) > b[3] + 200) continue; const t = tea(this, x, z); if (!t) continue; const g = this.ground(x, z, 1); if (g.r && g.r.o < 5.6 || g.rv && g.rv.o < 9 || this.inClear(x, z, 3) || this.solid.get(this.key(x, z))?.some(o => Math.hypot(o.x - x, o.z - z) < Math.hypot(o.a, o.b) + 4)) continue; L.push([x, g.h, z, .97 + R() * .12, lay(t, R)]); } return L;
+  }
   flora() {
     const kinds = this.kinds = {}; const mk = (name, G, max, sh = 1, mat = this.mPlain) => { const m = new THREE.InstancedMesh(G.done ? G.done() : G, mat, max); m.count = 0; m.castShadow = !!sh; m.receiveShadow = true; m.frustumCulled = false; this.group.add(m); kinds[name] = m; };
-    let G = new Geo, r = rng(4), px = 0, pz = 0; for (let i = 0; i < 6; i++) { const nx = Math.sin(i * .35) * .5 * i / 3, y = i * 1.35; G.tube([px, y, pz], [nx, y + 1.38, 0], .17 - i * .012, i % 2 ? '#8d7a62' : '#7f6d57', 6); px = nx; }
-    for (let i = 0; i < 11; i++) { const a = i / 11 * 6.283 + r() * .3, L = 3.3 + r() * .7, up = .5 + r() * .7; let q = null; for (let s = 0; s <= 4; s++) { const t = s / 4, d = L * t, y = 8.1 + up * Math.sin(t * 2.3) * 1.2 - t * t * 2.3, w = .5 * Math.sin(Math.PI * (t * .85 + .12)), c = [px + Math.cos(a) * d, y, Math.sin(a) * d], sx = -Math.sin(a) * w, sz = Math.cos(a) * w, cur = [[c[0] - sx, y - w * .45, c[2] - sz], c, [c[0] + sx, y - w * .45, c[2] + sz]]; if (q) { const k = i % 3 ? '#4f8a2e' : '#6a9c38'; G.quad(q[0], q[1], cur[1], cur[0], [0, 1, 0], k); G.quad(q[1], q[2], cur[2], cur[1], [0, 1, 0], '#3f7526'); } q = cur; } }
-    for (let i = 0; i < 5; i++) G.add(SPH, '#9a7b2c', px + Math.cos(i * 1.3) * .3, 7.9, Math.sin(i * 1.3) * .3, 0, 0, 0, .17); mk('palm', G, 260);
-    G = new Geo; G.tube([0, 0, 0], [px, 8.1, 0], .15, '#8d7a62', 4); for (let i = 0; i < 8; i++) { const a = i * .785, L = 3.4, c = Math.cos(a), s = Math.sin(a), q = (d, y, w) => [[px + c * d - s * w, y, s * d + c * w], [px + c * d + s * w, y, s * d - c * w]]; const A = q(.1, 8.1, .2), B = q(L * .55, 8.6, .5), C = q(L, 6.9, .08), k = i % 2 ? '#4f8a2e' : '#3f7526'; G.quad(A[0], A[1], B[1], B[0], [0, 1, 0], k); G.quad(B[0], B[1], C[1], C[0], [0, 1, 0], k); } mk('palmFar', G, 2600, 0);
-    const leafyFar = (h, R, ks) => { const G = new Geo; G.tube([0, -.5, 0], [0, h, 0], .24, '#6b5138', 3); G.add(ICO0, ks[0], 0, h + R * .5, 0, .4, .3, 0, R * .95, R * .75, R * .95); G.add(ICO0, ks[1], R * .4, h + R * .85, R * .2, 1, .8, 0, R * .6, R * .5, R * .6); return G; };
-    const leafy = (h, R, ks, n) => { const G = new Geo, r = rng(n); G.tube([0, -.5, 0], [.1, h, 0], .24, '#6b5138', 6); for (let i = 0; i < 6; i++) { const a = i * 1.05 + r(), d = i ? R * .55 : 0; G.add(ICO, ks[i % ks.length], Math.cos(a) * d, h + R * (.35 + r() * .5), Math.sin(a) * d, r() * 3, r() * 3, 0, R * (.55 + r() * .25), R * (.45 + r() * .18), R * (.55 + r() * .25)); } return G; };
-    mk('neem', leafy(2.8, 2.9, ['#567f33', '#486f2c', '#6a9440'], 8), 260); mk('forest', leafy(4.2, 3.4, ['#2f5a26', '#3b6a2c', '#47772f'], 15), 420); mk('neemFar', leafyFar(2.8, 2.9, ['#567f33', '#6a9440']), 3200, 0); mk('forestFar', leafyFar(4.2, 3.4, ['#2f5a26', '#47772f']), 11000, 0);
-    G = new Geo; for (let i = 0; i < 4; i++) G.add(ICO0, ['#5f8a34', '#7a9a45', '#4d7a2c', '#c74f7f'][i], Math.cos(i * 1.7) * .6, .5, Math.sin(i * 1.7) * .6, i, i, 0, .75, .6, .75); mk('bush', G, 5000, 0);
+    const T = growAll(this.lite || matchMedia('(pointer:coarse)').matches), most = { palm: [170, 2600], forest: [200, 6000], shola: [200, 6000], silver: [130, 3500] }; for (const k of TREES) { const [a, b] = most[k] || [120, 1500]; mk(k, T.near[k].clone(), a, 1, T.leaf); mk(k + 'Far', T.far[k].clone(), b, 0, T.card); } mk('bush', T.near.bush.clone(), 5000, 0, T.leaf); if (this.id === 'munnar') { mk('tea', teaNear(), this.lite ? 150 : 560, 0); mk('teaFar', teaPatch(), this.lite ? 3400 : 8200, 0); } let G;
     G = new Geo; G.tube([0, -.5, 0], [0, 8, 0], .11, '#a8a59c', 6); G.box(0, 7, 0, 1.7, .1, .1, '#8d8a82'); G.tube([0, 7.7, 0], [1.9, 8.1, 0], .05, '#a8a59c', 5); G.box(2, 8.02, 0, .7, .12, .28, '#fff7d8'); mk('pole', G, 500);
     G = new Geo; G.box(0, .75, 0, 1.9, .12, 1, '#2f7fb8'); for (const [x, z] of [[-.85, .4], [.85, .4], [-.85, -.4], [.85, -.4]]) { G.tube([x, .1, z], [x, .8, z], .035, '#6b4a30', 4); G.tube([x, .8, z], [x, 2.05, z], .025, '#8a8a8a', 4); } for (const s of [1, -1]) G.add(new THREE.TorusGeometry(.3, .035, 4, 12), '#222', s * .98, .32, 0, 0, Math.PI / 2); G.quad([-1.2, 2, .8], [1.2, 2, .8], [1.2, 2.45, 0], [-1.2, 2.45, 0], [0, .9, .4], '#f58a3a'); G.quad([1.2, 2, -.8], [-1.2, 2, -.8], [-1.2, 2.45, 0], [1.2, 2.45, 0], [0, .9, -.4], '#c8102e'); { const r = rng(2); for (let i = 0; i < 40; i++) G.add(ICO0, ['#f4b52a', '#e23d3d', '#f07a26', '#5c9a34'][i / 10 | 0], -.8 + (i / 10 | 0) * .45 + r() * .3, .93 + r() * .14, r() * .8 - .4, r(), r(), 0, .09); } mk('cart', G, 160);
-    mk('moto', parkedGeo(), 420, 1, vmat);
+    for (let i = 0; i < PARKED; i++) mk('moto' + i, parkedGeo(i), 160, 1, vmat);
     G = new Geo; for (let i = 0; i < 2; i++) G.box(0, i * .42, 0, 1.5, .42, .34, i ? '#fff' : '#26262a'); mk('stone', G, 2600, 0);
     G = new Geo; G.box(0, 0, 0, 2.1, .95, .3, '#d9d4c8'); G.box(0, .95, 0, 2.1, .14, .44, '#f4f1e8'); mk('rail', G, 2600, 0);
     G = new Geo; G.tube([0, -6, 0], [.12, 2.6, .05], .19, '#4a4038', 6); G.tube([.1, 1.7, 0], [.9, 2.9, .3], .07, '#54493f', 5); G.tube([.05, 1.1, 0], [-.6, 2.1, -.4], .06, '#4a4038', 5); G.tube([.12, 2.6, .05], [-.1, 3.4, .1], .1, '#5a4e43', 5); mk('stump', G, 900);
     G = new Geo; G.tube([0, -6, 0], [-.1, 1.9, .05], .24, '#453b33', 6); G.tube([-.08, 1.2, 0], [.7, 1.9, -.3], .08, '#54493f', 5); G.add(SPH, '#17191c', -.1, 2.15, .05, .5, 0, 0, .14, .26, .14); G.tube([-.1, 2.3, .1], [-.1, 2.62, .2], .045, '#17191c', 5); G.add(SPH, '#17191c', -.1, 2.66, .24, 0, 0, 0, .07, .06, .1); G.tube([-.1, 2.65, .3], [-.1, 2.62, .46], .018, '#d8a93a', 4); mk('perch', G, 500);
   }
   scatter(cx, cz) {
-    const R = rng(cx * 7919 + cz * 104729 + 17), out = {}, x0 = cx * CH, z0 = cz * CH, id = this.id, put = (k, x, y, z, s, ry) => (out[k] ||= []).push([x, y, z, s, ry]); const b = this.D.b;
+    const R = rng(cx * 7919 + cz * 104729 + 17), out = {}, x0 = cx * CH, z0 = cz * CH, id = this.id, put = (k, x, y, z, s, ry) => (out[k] ||= []).push([x, y, z, s, ry]), grow = (k, x, y, z, s, ry) => put(sortOf(k, x, z, id), x, y, z, s, ry); for (const q of this.yard || []) if (Math.floor(q[1] / CH) === cx && Math.floor(q[3] / CH) === cz) put(...q, q[1] * 3 + q[3]); const b = this.D.b;
     if (x0 > b[2] + 300 || x0 + CH < b[0] - 300 || z0 > b[3] + 300 || z0 + CH < b[1] - 300) return out;
     const hard = (x, z) => this.solid.get(this.key(x, z))?.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ux + dz * o.uz) < o.a + 1.6 && Math.abs(-dx * o.uz + dz * o.ux) < o.b + 1.6; });
-    const N = id === 'ghat' || this.boat ? 330 : 120, grove = Math.sin(cx * 2.1) * Math.cos(cz * 1.7) > .25;
+    const N = HILLY(id) || this.boat ? 330 : 120, grove = Math.sin(cx * 2.1) * Math.cos(cz * 1.7) > .25;
     for (let i = 0; i < N; i++) {
-      const x = x0 + R() * CH, z = z0 + R() * CH, q = this.ground(x, z, 1), s = .75 + R() * .6, t = R(); if (q.r && q.r.o < (id === 'ghat' ? 3.4 : 5.5) || q.rv && q.rv.o < 5 || this.inClear(x, z) || hard(x, z)) continue; if (this.wl != null && q.h < this.wl + 1.2 && this.downstream(x, z) < 8) continue; if (this.spill && Math.hypot(x - this.spill.x, z - this.spill.z) < 130) continue; if (q.r?.w.c === 'dam' && q.r.o < 40) continue;
-      if (this.boat) { const up = q.h - this.wl; if (up < 3.2 || up < 9 && t < .75) continue; put(up < 9 ? 'bush' : t < .84 ? 'forest' : 'bush', x, q.h - .3, z, s * (up < 9 ? 1 : 1.25), R() * 6.28); }
-      else if (id === 'ghat') { const hi = q.h > 70; put(hi ? (t < .7 ? 'forest' : 'bush') : (t < .25 ? 'palm' : t < .6 ? 'neem' : 'bush'), x, q.h - .2, z, s, R() * 6.28); }
-      else put(grove ? (t < .85 ? 'palm' : 'bush') : t < .22 ? 'palm' : t < .55 ? 'neem' : 'bush', x, q.h - .1, z, s, R() * 6.28);
+      const x = x0 + R() * CH, z = z0 + R() * CH, q = this.ground(x, z, 1), s = .75 + R() * .6, t = R(); if (q.r && q.r.o < (HILLY(id) ? 3.4 : 5.5) || q.rv && q.rv.o < 5 || this.inClear(x, z) || hard(x, z)) continue; if (this.wl != null && q.h < this.wl + 1.2 && this.downstream(x, z) < 8) continue; if (this.spill && Math.hypot(x - this.spill.x, z - this.spill.z) < 130) continue; if (q.r?.w.c === 'dam' && q.r.o < 40) continue;
+      if (this.boat) { const up = q.h - this.wl; if (up < 3.2 || up < 9 && t < .75) continue; grow(up < 9 ? 'bush' : t < .84 ? 'forest' : 'bush', x, q.h - .3, z, s * (up < 9 ? 1 : 1.25), R() * 6.28); }
+      else if (id === 'munnar') { if (shola(x, z) || q.rv && q.rv.o < 14) grow(t < .72 ? 'forest' : 'bush', x, q.h - .2, z, s, R() * 6.28); else if (t < .13) put('silver', x, q.h - .2, z, s, R() * 6.28); else if (t < .17) grow('neem', x, q.h - .1, z, s * .7, R() * 6.28); }
+      else if (HILLY(id)) { const hi = q.h > (id === 'ghat' ? 70 : 52); grow(hi ? (t < .7 ? 'forest' : 'bush') : (t < .25 ? 'palm' : t < .6 ? 'neem' : 'bush'), x, q.h - .2, z, s, R() * 6.28); }
+      else grow(grove ? (t < .85 ? 'palm' : 'bush') : t < .22 ? 'palm' : t < .55 ? 'neem' : 'bush', x, q.h - .1, z, s, R() * 6.28);
     }
     // the forest that drowned when the lake was made
     if (this.boat) for (let i = 0; i < 70; i++) { const x = x0 + R() * CH, z = z0 + R() * CH, t = R(), a = R() * 6.28, s = .7 + R() * .7, dep = this.wl - this.base(x, z); if (dep < .5 || dep > 6.5 || Math.sin(x * .013) + Math.cos(z * .017) < .1 || this.downstream(x, z) > 0) continue; const l = this.lane(x, z); if (l && l.d < 26 || this.inClear(x, z)) continue; put(t < .75 ? 'stump' : 'perch', x, this.wl, z, s, a); }
@@ -286,7 +290,7 @@ export class World {
         for (let j = 0; j < k; j++) { const t = (j + .5) / k, x = s.ax + s.dx * t, z = s.az + s.dz * t, y = s.ay + s.dy * t; for (const e of [1, -1]) { const o = w.hw + (dam ? .5 : 1.1), px = x - uz * o * e, pz = z + ux * o * e, r2 = this.road(px, pz); if (r2 && r2.s !== s && r2.o < .2 || dam && this.inClear(px, pz)) continue; if (!dam && this.base(x - uz * 15 * e, z + ux * 15 * e) > y - 1) continue; put(dam ? 'rail' : 'stone', px, y - .1, pz, 1, Math.atan2(-uz, ux)); } }
       } else if (w.rank >= 3 && w.c !== 'dam' && i % 4 === 0 && !s.br && !this.inClear(s.ax, s.az)) { const e = i % 8 ? 1 : -1, x = s.ax - uz * (w.hw + 1.3) * e, z = s.az + ux * (w.hw + 1.3) * e, r = this.road(x, z); if (r && r.o > .6 && !hard(x, z)) put('pole', x, r.y - .2, z, 1, Math.atan2(ux * e, uz * e)); }
     });
-    if (id === 'theni') for (const b of this.bchunks.get(cx + ',' + cz) || []) if (b.shop) { const n = R() < .5 ? 1 + (R() * 3 | 0) : 0, f = b.front, vx = -b.uz * f, vz = b.ux * f; for (let i = 0; i < n; i++) { const a = (R() - .5) * (b.w - 1.5), o = b.d / 2 + 1.9, x = b.x + b.ux * a + vx * o, z = b.z + b.uz * a + vz * o, r = this.road(x, z); if (r && r.o > .5) put('moto', x, r.y - .1, z, 1, Math.atan2(vx, vz) + (R() - .5) * .5); } if (!n && R() < .2) { const o = b.d / 2 + 2, x = b.x + vx * o, z = b.z + vz * o, r = this.road(x, z); if (r && r.o > .9) put('cart', x, r.y - .1, z, 1, Math.atan2(vx, vz)); } }
+    if (id === 'theni') for (const b of this.bchunks.get(cx + ',' + cz) || []) if (b.shop) { const n = R() < .5 ? 1 + (R() * 3 | 0) : 0, f = b.front, vx = -b.uz * f, vz = b.ux * f, m0 = R() * PARKED | 0; for (let i = 0; i < n; i++) { const a = (R() - .5) * (b.w - 1.5), o = b.d / 2 + 1.9, x = b.x + b.ux * a + vx * o, z = b.z + b.uz * a + vz * o, r = this.road(x, z); if (r && r.o > .5) put('moto' + (m0 + i * 2) % PARKED, x, r.y - .1, z, 1, Math.atan2(vx, vz) + (R() - .5) * .5); } if (!n && R() < .2) { const o = b.d / 2 + 2, x = b.x + vx * o, z = b.z + vz * o, r = this.road(x, z); if (r && r.o > .9) put('cart', x, r.y - .1, z, 1, Math.atan2(vx, vz)); } }
     return out;
   }
   chunkSegs(cx, cz) { if (!this.cs) { this.cs = new Map(); for (const s of this.segs) { const k = Math.floor(s.ax / CH) + ',' + Math.floor(s.az / CH); let L = this.cs.get(k); if (!L) this.cs.set(k, L = []); L.push(s); } } return this.cs.get(cx + ',' + cz) || []; }
@@ -295,21 +299,23 @@ export class World {
   stream(x, z, budget = 1) {
     this.chunks ||= new Map(); const cx = Math.floor(x / CH), cz = Math.floor(z / CH), want = []; const TR = 2, BR = this.lite ? 2 : 3;
     for (let i = -BR; i <= BR; i++) for (let j = -BR; j <= BR; j++) want.push([cx + i, cz + j, Math.max(Math.abs(i), Math.abs(j)), Math.hypot(i + cx + .5 - x / CH, j + cz + .5 - z / CH)]); want.sort((a, b) => a[3] - b[3]);
-    let left = budget, dirty = false, full = true; const keep = new Set;
+    let left = budget, sharp = budget > 1 ? 9 : 1, dirty = false, full = true; const keep = new Set;
     for (const [i, j, ring] of want) {
       const k = i + ',' + j; keep.add(k); let c = this.chunks.get(k);
-      if (!c) { if (left <= 0) { if (ring <= TR) full = false; continue; } left--; c = { g: new THREE.Group, t: null, s: this.scatter(i, j) }; const L = this.bchunks.get(k); if (L) c.g.add(this.houseMesh(L)); this.group.add(c.g); this.chunks.set(k, c); dirty = true; }
+      if (!c) { if (left <= 0) { if (ring <= TR) full = false; continue; } left--; c = { g: new THREE.Group, t: null, s: this.scatter(i, j) }; const L = this.bchunks.get(k); if (L) c.g.add(this.houseMesh(L)); c.sg = c.g.children[0]?.userData.sg; this.group.add(c.g); this.chunks.set(k, c); dirty = true; }
+      if (c.sg && sharp && c.sg.near !== ring <= 1) { sharp--; c.sg.paint(ring <= 1); }
       if (ring <= TR && !c.t) { if (left <= 0) { full = false; continue; } left--; c.t = new THREE.Mesh(this.sheet(i * CH, j * CH, CH / CELL, CH / CELL, CELL), this.mGround); c.t.receiveShadow = true; c.g.add(c.t); }
       if (c.t) c.t.visible = ring <= TR;
     }
-    if (full) { for (const [k, c] of this.chunks) if (!keep.has(k)) { this.group.remove(c.g); c.g.traverse(o => o.geometry?.dispose()); this.chunks.delete(k); dirty = true; } this.hole.value.set((cx - TR) * CH + 1, (cz - TR) * CH + 1, (cx + TR + 1) * CH - 1, (cz + TR + 1) * CH - 1); }
+    if (full) { for (const [k, c] of this.chunks) if (!keep.has(k)) { this.group.remove(c.g); c.g.traverse(o => { o.geometry?.dispose(); if (o.material?.map && o.userData.sheet) { o.material.map.dispose(); o.material.dispose(); } }); this.chunks.delete(k); dirty = true; } this.hole.value.set((cx - TR) * CH + 1, (cz - TR) * CH + 1, (cx + TR + 1) * CH - 1, (cz + TR + 1) * CH - 1); }
     if (dirty || Math.hypot(x - (this.lx ?? 1e9), z - this.lz) > 30) { this.lx = x; this.lz = z; this.plant(want, x, z); }
     return full && left === budget;
   }
   // trees near the rider are detailed and cast shadows, the rest are simple
   plant(want, x, z) {
+    if (this.kinds.tea) { const far = this.lite ? 190 : 300; let k = this.teaDone ? 2 : 9; for (const [i, j] of want) { const c = this.chunks.get(i + ',' + j); if (!c || c.s.tea || k <= 0) continue; const dx = Math.max(0, i * CH - x, x - (i + 1) * CH), dz = Math.max(0, j * CH - z, z - (j + 1) * CH); if (Math.hypot(dx, dz) < far) { c.s.tea = this.teaRows(i, j); k--; } } this.teaDone = 1; }
     const n = {}, up = new THREE.Vector3(0, 1, 0), m = new THREE.Matrix4, q = new THREE.Quaternion, p = new THREE.Vector3, sc = new THREE.Vector3; for (const k in this.kinds) n[k] = 0;
-    for (const [i, j] of want) { const c = this.chunks.get(i + ',' + j); if (!c) continue; for (const k in c.s) { const F = this.kinds[k + 'Far'], small = !F && k !== 'pole' && k !== 'rail' && k !== 'stone'; for (const [a, b, d, s, r] of c.s[k]) { const D = (a - x) ** 2 + (d - z) ** 2; if (small && D > (k === 'moto' ? this.lite ? 9e3 : 2e4 : this.lite ? 6e4 : 2e5)) continue; const t = F && (D > 8100 || n[k] >= this.kinds[k].instanceMatrix.count) ? k + 'Far' : k; if (n[t] >= this.kinds[t].instanceMatrix.count) continue; this.kinds[t].setMatrixAt(n[t]++, m.compose(p.set(a, b, d), q.setFromAxisAngle(up, r), sc.set(s, s, s))); } } }
+    for (const [i, j] of want) { const c = this.chunks.get(i + ',' + j); if (!c) continue; for (const k in c.s) { const F = this.kinds[k + 'Far'], small = !F && k !== 'pole' && k !== 'rail' && k !== 'stone'; for (const [a, b, d, s, r] of c.s[k]) { const D = (a - x) ** 2 + (d - z) ** 2; if (k === 'tea' && D > (this.lite ? 3.6e4 : 9e4)) continue; if (small && D > (k.startsWith('moto') ? this.lite ? 9e3 : 2e4 : this.lite ? 6e4 : 2e5)) continue; const t = F && (D > (k === 'tea' ? this.lite ? 1400 : 5200 : this.lite ? 3600 : 8100) || n[k] >= this.kinds[k].instanceMatrix.count) ? k + 'Far' : k; if (n[t] >= this.kinds[t].instanceMatrix.count) continue; this.kinds[t].setMatrixAt(n[t]++, m.compose(p.set(a, b, d), r.isQuaternion ? r : q.setFromAxisAngle(up, r), sc.set(s, s, s))); } } }
     for (const k in n) { this.kinds[k].count = n[k]; this.kinds[k].instanceMatrix.needsUpdate = true; }
   }
   // small things far away are not worth drawing: note where each one is, then show only the near ones

@@ -65,13 +65,15 @@ export class Geo {
   // for things that walk: each corner remembers how far it is from the middle of its own body, and its step
   tag(from, ox = 0, step = 0, f = null) { for (let i = from; i < this.p.length / 3; i++) { this.u[i * 2] = f ? f(this.p[i * 3], this.p[i * 3 + 1], this.p[i * 3 + 2]) : this.p[i * 3] - ox; this.u[i * 2 + 1] = step; } return this; }
   get count() { return this.p.length / 3; }
-  get empty() { return !this.i.length; }
+  get empty() { return !this.i.length && !this.made; }
+  // the plain lists go once the shape is made: they are several times its size
   done() {
+    if (this.made && !this.p.length) return this.made;
     const g = new THREE.BufferGeometry(), f = a => new THREE.BufferAttribute(new Float32Array(a), 3);
-    g.setAttribute('position', f(this.p)); g.setAttribute('normal', f(this.n)); g.setAttribute('color', f(this.c));
+    g.setAttribute('position', f(this.p)); { const n = this.n, q = new Int8Array(n.length / 3 * 4); for (let i = 0, j = 0; i < n.length; i += 3, j += 4) { q[j] = Math.round(n[i] * 127); q[j + 1] = Math.round(n[i + 1] * 127); q[j + 2] = Math.round(n[i + 2] * 127); } g.setAttribute('normal', new THREE.BufferAttribute(q, 4, true)); } g.setAttribute('color', f(this.c));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2));
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
-    g.computeBoundingSphere(); return g;
+    g.computeBoundingSphere(); this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; return this.made = g;
   }
 }
 // a closed skin: at(v, t) is the point v of the way up at angle t (0 is the front), shade(v, t) darkens the folds
@@ -126,7 +128,7 @@ export function makeTextures() {
           if (b === 0) { for (let i = 0; i < 12; i++) for (let j = 0; j < 5; j++) { g.fillStyle = ['#d8443a', '#e9b83a', '#3b86b5', '#58a05c', '#efe9da'][(i + (r() * 2 | 0)) % 5]; g.fillRect(x + 12 + i * 9, y + 26 + j * 9, 7, 7.5); } }
           if (b === 1) for (let i = 0; i < 8; i++) { g.fillStyle = ['#a8325a', '#d98a2b', '#2d6f8f', '#6b8f3a', '#7a4a8f', '#c94f3a', '#e0c26a', '#3f8f86'][i]; g.fillRect(x + 12 + i * 13.5, y + 28, 11, 52 + r() * 14); g.fillStyle = 'rgba(255,220,120,.6)'; g.fillRect(x + 12 + i * 13.5, y + 72, 11, 3); }
           if (b === 2) { for (let j = 0; j < 3; j++) { g.fillStyle = '#8f6a45'; g.fillRect(x + 12, y + 46 + j * 17, 104, 2); for (let i = 0; i < 13; i++) { g.fillStyle = ['#d9d2c0', '#b56a3a', '#8fb0b8', '#c9a13a'][r() * 4 | 0]; const h = 7 + r() * 7; g.fillRect(x + 14 + i * 7.8, y + 46 + j * 17 - h, 5.5, h); } } }
-          if (b === 3) { g.fillStyle = '#c9b48a'; g.beginPath(); g.arc(x + 44, y + 62, 9, 0, 7); g.fill(); g.fillStyle = '#7d5238'; g.beginPath(); g.arc(x + 44, y + 60, 8, 0, 7); g.fill(); g.fillStyle = '#e9e4d6'; g.fillRect(x + 32, y + 70, 24, 26); g.fillStyle = '#d9a43a'; g.fillRect(x + 78, y + 50, 26, 3); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#e8c23a' : '#7fa63a'; g.beginPath(); g.ellipse(x + 80 + i * 3, y + 60 + (i % 3) * 5, 3, 8, .3, 0, 7); g.fill(); } }
+          if (b === 3) { { const X = x + 44, Y = y + 60, E = (c, a, b, w, h) => { g.fillStyle = c; g.beginPath(); g.ellipse(X + a, Y + b, w, h, 0, 0, 7); g.fill(); }; g.fillStyle = '#6f4630'; g.fillRect(X - 3, Y + 6, 6, 6); g.fillStyle = '#e9e4d6'; g.beginPath(); g.roundRect(X - 13, Y + 10, 26, 28, 5); g.fill(); g.strokeStyle = '#c4bca9'; g.lineWidth = .7; g.beginPath(); g.moveTo(X, Y + 12); g.lineTo(X, Y + 36); g.moveTo(X - 4, Y + 10); g.lineTo(X, Y + 14); g.lineTo(X + 4, Y + 10); g.stroke(); E('#1a1412', 0, -2.4, 7.5, 7.6); E('#754a32', -7, .8, 1.3, 2); E('#754a32', 7, .8, 1.3, 2); E('#8a5a3e', 0, .6, 6.7, 8.3); E('#1a1412', 0, -6.3, 6, 2.6); for (const s of [1, -1]) { E('#f6f0e6', s * 2.7, -.3, 1.5, .85); E('#1c100b', s * 2.7, -.3, .75, .8); g.fillStyle = '#1a1210'; g.fillRect(X + s * 2.7 - 1.7, Y - 2.4, 3.4, .7); } E('#744832', 0, 2.2, 1.2, 1); g.fillStyle = '#17100e'; g.beginPath(); g.ellipse(X, Y + 4.2, 3.1, 1, 0, 3.14, 6.29); g.fill(); E('#8c4338', 0, 5.1, 1.8, .6); g.fillStyle = '#f2ece0'; g.fillRect(X - 2.2, Y - 4.6, 4.4, .7); } g.fillStyle = '#d9a43a'; g.fillRect(x + 78, y + 50, 26, 3); for (let i = 0; i < 9; i++) { g.fillStyle = i % 2 ? '#e8c23a' : '#7fa63a'; g.beginPath(); g.ellipse(x + 80 + i * 3, y + 60 + (i % 3) * 5, 3, 8, .3, 0, 7); g.fill(); } }
           g.fillStyle = ['#a07045', '#cfd3d6', '#8f5a34', '#b9a27c'][b]; g.fillRect(x + 8, y + 96, 78, 28); g.fillStyle = 'rgba(255,255,255,.35)'; g.fillRect(x + 8, y + 96, 78, 4);
         }
         if (row === 3) { const k = ['#3f7ea6', '#8c9299', '#4c8c66', '#a4533b'][b]; g.fillStyle = k; g.fillRect(x + 8, y + 22, 112, 102); g.fillStyle = 'rgba(0,0,0,.22)'; for (let i = 0; i < 17; i++) g.fillRect(x + 8, y + 24 + i * 6, 112, 2); }
@@ -151,8 +153,72 @@ export function makeTextures() {
 // A name board drawn on a canvas.
 // both faces of a board in one piece, so the graphics card is asked only once
 const twoSided = (w, h, one) => { const g = new THREE.BufferGeometry, a = w / 2, b = h / 2, P = [-a, b, 0, a, b, 0, -a, -b, 0, a, -b, 0], N = [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], U = [0, 1, 1, 1, 0, 0, 1, 0], I = [0, 2, 1, 2, 3, 1]; if (!one) { P.push(a, b, -.12, -a, b, -.12, a, -b, -.12, -a, -b, -.12); N.push(0, 0, -1, 0, 0, -1, 0, 0, -1, 0, 0, -1); U.push(...U); I.push(4, 6, 5, 6, 7, 5); } g.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(U, 2)); g.setIndex(I); return g; };
+// Tamil boards always carry English too. en() gives the English for a board, or null if it does not know every word of it
+const EN = Object.fromEntries(`தேனி|THENI
+போடி|BODI
+பெரியகுளம்|PERIYAKULAM
+கம்பம்|CUMBUM
+ஆண்டிபட்டி|ANDIPATTI
+வீரபாண்டி|VEERAPANDI
+சின்னமனூர்|CHINNAMANUR
+அல்லிநகரம்|ALLINAGARAM
+உத்தமபாளையம்|UTHAMAPALAYAM
+மதுரை|MADURAI
+திண்டுக்கல்|DINDIGUL
+குமுளி|KUMILY
+திருச்சி|TRICHY
+மூணாறு|MUNNAR
+சென்னை|CHENNAI
+வத்தலகுண்டு|BATLAGUNDU
+கோயம்புத்தூர்|COIMBATORE
+போடிமெட்டு|BODIMETTU
+பழனி|PALANI
+தேவாரம்|THEVARAM
+ராஜபாளையம்|RAJAPALAYAM
+சின்னக்கானல்|CHINNAKANAL
+சுருளி|SURULI FALLS
+கானாவிலக்கு|KANAVILAKKU
+ஊஞ்சாம்பட்டி|UNJAMPATTI
+என்.ஆர்.டி நகர்|NRT NAGAR
+பழனிசெட்டிபட்டி|PALANICHETTIPATTI
+ரயில் நிலையம்|RAILWAY STATION
+வைகை அணை|VAIGAI DAM
+தேக்கடி|THEKKADY
+தேக்கடி படகு சவாரி|THEKKADY BOATING
+முல்லைப் பெரியாறு|MULLAI PERIYAR
+யானைக் கரை|ELEPHANT BANK
+லேக் பேலஸ்|LAKE PALACE
+சூடான கடலை|HOT PEANUTS
+சுண்டல்|SUNDAL
+செல் பாயிண்ட்|CELL POINT
+ஜூஸ் கடை|JUICE SHOP
+டீ|TEA
+காபி|COFFEE
+வடை|VADAI
+டீ கடை|TEA SHOP
+பழக்கடை|FRUIT SHOP
+புத்தகக் கடை|BOOK SHOP
+பூக்கடை|FLOWER SHOP
+பெட்டிக் கடை|PETTY SHOP
+பேக்கரி|BAKERY
+ஸ்வீட்ஸ்|SWEETS
+மருந்தகம்|MEDICALS
+உணவகம்|RESTAURANT
+வகுப்பு|CLASS
+மேரி மாதா பள்ளிகள்|MARY MATHA SCHOOLS
+தேனி மேலப்பேட்டை மெட்ரிக் பள்ளி|THENI MELAPETTAI MATRIC SCHOOL
+நாடார் சரஸ்வதி ஆண்கள் பள்ளி|NADAR SARASWATHI BOYS SCHOOL
+நாடார் சரஸ்வதி பெண்கள் பள்ளி|NADAR SARASWATHI GIRLS SCHOOL
+நாடார் சரஸ்வதி கலைக் கல்லூரி|NADAR SARASWATHI ARTS COLLEGE
+நாடார் சரஸ்வதி பப்ளிக் ஸ்கூல்|NADAR SARASWATHI PUBLIC SCHOOL
+நாடார் சரஸ்வதி பொறியியல் கல்லூரி|NADAR SARASWATHI ENGINEERING COLLEGE
+நாடார் சரசுவதி ஆண்கள் மேல்நிலைப்பள்ளி, தேனி|NADAR SARASWATHI BOYS HR. SEC. SCHOOL, THENI
+நாடார் சரசுவதி ஆண்கள் மேல்நிலைப் பள்ளி|NADAR SARASWATHI BOYS HR. SEC. SCHOOL`.split(/\r?\n/).map(l => l.split('|')));
+const TA = /[\u0b80-\u0bff]/; export function en(s) { const n = s.match(/^\s*\d+\s+/)?.[0] || '', t = s.slice(n.length).trim(); if (EN[t]) return EN[t]; const c = t.match(/^(\D+?)\s+(\d+)$/); if (c && EN[c[1]]) return EN[c[1]] + ' ' + c[2]; const p = t.split(/\s+([–·])\s+/); if (p.length < 3) return null; const o = p.map((q, i) => i % 2 ? q : EN[q.trim()]); return o.every(Boolean) ? o.join(' ') : null; }
+// the lines of a board, with the English added where there was only Tamil
+export function both(lines) { if (!lines.some(s => TA.test(s)) || lines.some(s => /[A-Za-z]{3}/.test(s))) return lines; const e = lines.map(en).filter(Boolean); return e.length ? [...lines, e.join(' ')] : lines; }
 export function board(lines, { one = false, w = 8, h = 2, bg = '#0a6b3d', fg = '#fff', edge = '#fff' } = {}) {
-  const k = Math.min(128, 1024 / w), t = paint(Math.round(w * k), Math.round(h * k), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = edge; g.lineWidth = H * .03; g.strokeRect(H * .05, H * .05, W - H * .1, H * .9); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = lines.length; lines.forEach((s, i) => { g.font = `800 ${H * .74 / n}px ${FONT}`; g.fillText(s, W / 2, H * (.12 + .76 * (i + .56) / n), W * .9); }); });
+  lines = both(lines); const k = Math.min(128, 1024 / w), t = paint(Math.round(w * k), Math.round(h * k), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = edge; g.lineWidth = H * .03; g.strokeRect(H * .05, H * .05, W - H * .1, H * .9); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = lines.length; lines.forEach((s, i) => { g.font = `800 ${H * .74 / n}px ${FONT}`; g.fillText(s, W / 2, H * (.12 + .76 * (i + .56) / n), W * .9); }); });
   const m = new THREE.Mesh(twoSided(w, h, one), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .12, side: THREE.FrontSide }));
   return m;
 }

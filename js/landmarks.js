@@ -4,6 +4,7 @@ import { raiseKnown } from './grounds.js';
 import { planJunction, raiseJunction, STATUE } from './town.js';
 import { planWild, raiseWild } from './animals.js';
 import { tourBoat } from './vehicles.js';
+import { prepHills, raiseHills } from './hills.js';
 import { Geo, board, paint, rng, pick, col, lerp, SPH, CONE, CYL8 } from './kit.js';
 import { headGeo, headAt } from './people.js';
 
@@ -64,6 +65,7 @@ export function prep(W) {
     const g = beside(S.x + S.nx * 190 + S.ux * 230, S.z + S.nz * 190 + S.uz * 230, 34, 500); P('garden', 'Dam garden', 'அணை பூங்கா', 'A picnic garden below the wall that people call the Little Brindavan.', g, 40);
     gate('theni', 'Theni  தேனி', 16, 'Vaigai Dam Road', (x, z) => -z); gate(null, 'Madurai  மதுரை', 70, 'Varatharajanagar - Renganathapuram Road', x => x); if (W.gates.length < 2) gate(null, 'Madurai  மதுரை', 70, 'Andipatti Road', (x, z) => z);
   }
+  if (id === 'munnar' || id === 'suruli') prepHills(W, { P, gate, beside });
   if (id === 'ghat') {
     const w = W.weir; P('pillaiyar', 'Anai Pillaiyar temple and falls', 'அணை பிள்ளையார்', 'A Pillaiyar temple beside the check dam on the Kottagudi river. After rain the water pours over the wall.', beside(w.x + w.dx * 26, w.z + w.dz * 26, 11), 14); W.clear.push([w.x, w.z, 30]);
     const t = at(10.022, 77.2502), n = W.nearestNode(...t); const T = W.tunnel = []; { let a = n, p = -1; const go = (st, prev, k) => { const R = []; let a = st, p = prev; while (k-- > 0) { R.push(a); const e = W.adj[a].find(e => e.n !== p); if (!e) break; p = a; a = e.n; } return R; }; const e = W.adj[n]; const A = go(e[0].n, n, 9), B = e[1] ? go(e[1].n, n, 9) : []; for (const i of [...A.reverse(), n, ...B]) T.push([W.nx[i], W.ny[i], W.nz[i]]); }
@@ -75,7 +77,7 @@ export function prep(W) {
     P('fallsv', 'Roadside waterfall', 'அருவி', 'A thin fall that wakes up in the monsoon, right beside the road.', on(...at(10.03496, 77.265)), 0);
     P('mettu', 'Bodimettu', 'போடிமெட்டு', 'The pass at the Kerala border, about 1,300 metres up, with cardamom country behind it.', on(-6450, 2250), 0);
     P('bodi', 'Bodinayakkanur', 'போடிநாயக்கனூர்', 'Cardamom City: the spice is auctioned here.', on(...at(10.0125, 77.35)), 0);
-    gate('theni', 'Theni  தேனி', 15, 'Bodi Road (NH85)', x => x);
+    gate('theni', 'Theni  தேனி', 15, 'Bodi Road (NH85)', x => x); gate('munnar', 'Munnar  மூணாறு', 43, 'Bodimettu Ghat Road (NH85)', x => -x);
   }
   if (W.boat) {
     const y = W.wl, on = (la, lo) => { const i = W.nearestNode(...at(la, lo)); return { x: W.nx[i], z: W.nz[i], y, road: [W.nx[i], W.nz[i]], fx: 1, fz: 0 }; }, N = (r, key, name, ta, text, p) => { P(key, name, ta, text, p, 0).near = r; };
@@ -118,6 +120,7 @@ export function build(W, U, busMesh) {
     put(B, 0, 0, 0); const nm = board(['வைகை அணை', 'VAIGAI DAM'], { w: 22, h: 3.4, bg: '#f0e6c8', fg: '#7a0f1c', edge: '#7a0f1c' }), q = pt(0, -4.8, S.y + 10.9); nm.position.set(...q); nm.rotation.y = Math.atan2(S.nx, S.nz); nm.scale.y = .7; G.add(nm);
     const p = at('garden'), g = new Geo, r = rng(5), P2 = ['#e23d6d', '#f4c22a', '#f07a26', '#fff', '#b04fc4']; for (let i = -3; i <= 3; i++) for (let j = -2; j <= 2; j++) { if (!i && !j) continue; g.box(i * 9, 0, j * 9, 6.5, .35, 6.5, '#4f8a35'); const k = pick(r, P2); for (let n = 0; n < 16; n++) g.add(SPH, k, i * 9 + (n % 4 - 1.5) * 1.5, .5, j * 9 + ((n / 4 | 0) - 1.5) * 1.5, 0, 0, 0, .4); } g.add(CYL8, '#d8d2c4', 0, .4, 0, 0, 0, 0, 4, .8, 4); g.add(CYL8, '#4fa3c0', 0, .8, 0, 0, 0, 0, 3.6, .1, 3.6); g.add(CYL8, '#d8d2c4', 0, 1.2, 0, 0, 0, 0, .5, 2, .5); put(g, p.x, W.ground(p.x, p.z), p.z, face(p)); const c = new THREE.Mesh(new THREE.ConeGeometry(2.4, 4.5, 14, 1, true), F); c.position.set(p.x, W.ground(p.x, p.z) + 3, p.z); G.add(c); sign(['வைகை அணை பூங்கா', 'DAM GARDEN'], { ...p, y: W.ground(p.x, p.z) }, 3.6, { w: 9, h: 2 }, 30);
   }
+  if (id === 'munnar' || id === 'suruli') raiseHills(W, G, { put, sign, solid, face, at, F });
   if (id === 'ghat') {
     const w = W.weir, a = Math.atan2(w.dx, w.dz), B = new Geo; B.box(0, w.low - 3 - w.up, 0, 52, w.up + 3.3 - w.low, 2.4, '#a59d8e'); for (const s of [1, -1]) B.box(s * 24, -4, 0, 4, 6.5, 4, '#c2baaa'); for (let i = 0; i < 26; i++) { const r = rng(i)(), q = rng(i + 90)(); B.add(SPH, ['#7d7468', '#8f8678', '#6d655a'][i % 3], (r < .5 ? -1 : 1) * (14.5 + r * 4), w.low - w.up - .2, 4 + q * 22, r * 3, q * 3, 0, .8 + q * 1.4, .7 + r, 1 + r); } put(B, w.x, w.up, w.z, a);
     const f = new THREE.Mesh(new THREE.PlaneGeometry(42, w.up - w.low + 1, 1, 1), F); f.position.set(w.x + w.dx * 1.7, (w.up + w.low) / 2 + .3, w.z + w.dz * 1.7); f.rotation.set(-.16, a, 0, 'YXZ'); G.add(f); const mist = new THREE.Mesh(new THREE.PlaneGeometry(42, 9), F); mist.position.set(w.x + w.dx * 6, w.low + .25, w.z + w.dz * 6); mist.rotation.set(-Math.PI / 2, 0, a + Math.PI, 'YXZ'); mist.rotation.set(-Math.PI / 2, 0, 0); mist.rotation.order = 'YXZ'; mist.rotation.y = a; G.add(mist);

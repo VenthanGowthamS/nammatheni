@@ -1,8 +1,8 @@
 # Namma Theni (நம்ம தேனி)
 
-A 3D riding game in the browser, set around Theni, Vaigai Dam, the Bodimettu ghat, Veerapandi and Mullai Periyar.
+A 3D riding game in the browser, set around Theni, Vaigai Dam, the Bodimettu ghat, Munnar, Veerapandi, Suruli Falls and Mullai Periyar.
 
-Ride a cycle, bike, Bajaj Chetak, Ambassador, auto, share auto, Tata van, mini bus, town bus, lorry or tractor. Stop any vehicle on the road and drive it, pick up passengers, walk around, dive, swim and pedal a boat.
+Ride a cycle, bike, Bajaj Chetak, Ambassador, Maruti 800, Indica, Innova, jeep, auto, share auto, horse cart, Tata van, mini bus, town bus, lorry or tractor. Stop any vehicle on the road and drive it, pick up passengers, walk around, dive, swim and pedal a boat.
 
 ## Run it
 

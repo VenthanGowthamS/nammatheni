@@ -9,7 +9,7 @@ const WHAT = [['டீ ஸ்டால்', 'TEA STALL'], ['மெஸ்', 'MESS
 export function nameShops(W, all) {
   const U = all.filter(b => b.shop && !b.name), real = W.D.shops || [], used = new Set(real.map(q => q[0])), done = new Set;
   // the nearest free shop front takes the name, first those that are really close
-  for (const far of [30, 80, 160]) for (const q of real) { if (done.has(q)) continue; let b = null, bd = far; for (const u of U) { if (u.sg) continue; const d = Math.hypot(u.x - q[2], u.z - q[3]); if (d < bd) { bd = d; b = u; } } if (b) { b.sg = [q[0], TRADE[q[1]], 1]; done.add(q); } }
+  for (const far of [30, 80, 160]) for (const q of real) { if (done.has(q)) continue; let b = null, bd = far; for (const u of U) { if (u.sg) continue; const d = Math.hypot(u.x - q[2], u.z - q[3]); if (d < bd) { bd = d; b = u; } } if (b) { b.sg = [q[0], q[1] === 2 && /mart|market|store|stores/i.test(q[0]) ? 'சூப்பர் மார்க்கெட்' : TRADE[q[1]], 1]; done.add(q); } }
   let i = 0; for (const u of U) while (!u.sg) { const n = WHO.length, r = Math.floor(i / n), a = WHO[i % n], b = WHAT[(i % n * 7 + r) % WHAT.length], more = r >= WHAT.length ? 1 + Math.floor(r / WHAT.length) : 0; i++; const en = (more ? 'NEW ' : '') + a[1] + ' ' + b[1] + (more > 2 ? ' ' + more : ''); if (!used.has(en)) { used.add(en); u.sg = [(more ? 'நியூ ' : '') + a[0] + ' ' + b[0], en]; } }
 }
 

@@ -41,7 +41,7 @@ export class Geo {
   }
   addM(g, k, m) {
     if (g === SPH || g === CYL8) { const e = m.elements, q = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[8], e[9], e[10])); if (g === SPH) g = this.lo || q < .075 ? SPH_XS : q < .22 ? SPH_S : SPH; else if (this.lo) g = CYL_S; }
-    const s = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m); k = k.isColor ? k : col(k);
+    g.userData.slim = 1; const s = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m); k = k.isColor ? k : col(k);
     const K = g.attributes.color;
     for (let i = 0; i < P.count; i++) {
       v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
@@ -86,6 +86,15 @@ export function skin(J, n, at, shade) {
 const CYL = {}, SPH_S = new THREE.SphereGeometry(1, 9, 6), SPH_XS = new THREE.SphereGeometry(1, 6, 4), CYL_S = new THREE.CylinderGeometry(1, 1, 1, 7);
 export const SPH = new THREE.SphereGeometry(1, 12, 8), ICO = new THREE.IcosahedronGeometry(1, 1), CONE = new THREE.ConeGeometry(1, 1, 8), CYL8 = new THREE.CylinderGeometry(1, 1, 1, 10);
 
+// Shapes that never change again: smaller numbers, and no second copy kept once the graphics card has them. Phones have little memory.
+const gone = function () { this.array = null; };
+export function slim(root) {
+  root.traverse(o => { const g = o.geometry; if (!o.isMesh || !g || o.material?.isMeshPhongMaterial /* parked vehicles are shared by every area */ || g.userData.slim || !(g.attributes.position?.count > 400) || Object.keys(g.morphAttributes).length) return; g.userData.slim = 1; const A = g.attributes, n = A.position.count, M = o.material; if (A.uv && M?.isMeshLambertMaterial && !M.map && !M.emissiveMap && !Array.isArray(M) && !M.onBeforeCompile.toString().includes('uv')) g.deleteAttribute('uv');
+    if (A.normal?.array instanceof Float32Array && !A.normal.isInterleavedBufferAttribute) { const s = A.normal.array, d = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) d[i * 4 + j] = Math.round(clamp(s[i * 3 + j], -1, 1) * 127); g.setAttribute('normal', new THREE.BufferAttribute(d, 4, true)); }
+    if (A.color?.array instanceof Float32Array && A.color.itemSize === 3) { const s = A.color.array, d = new Uint16Array(n * 3); let hi = 0; for (let i = 0; i < s.length; i++) if (s[i] > hi) hi = s[i]; if (hi <= 1.001) { for (let i = 0; i < s.length; i++) d[i] = Math.round(clamp(s[i], 0, 1) * 65535); g.setAttribute('color', new THREE.BufferAttribute(d, 3, true)); } }
+    if (g.index && n < 65536 && g.index.array instanceof Uint32Array) g.setIndex(new THREE.BufferAttribute(new Uint16Array(g.index.array), 1));
+    g.boundingSphere || g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) if (a && !a.isInterleavedBufferAttribute) a.onUpload(gone); });
+}
 export function paint(w, h, f, o = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = o.aniso ?? 8;
@@ -97,13 +106,17 @@ const FONT = "'Baloo Thambi 2',sans-serif";
 export function makeTextures() {
   const T = {};
   T.ground = paint(256, 256, (g, w, h) => { g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, w, h); const r = rng(3); for (let i = 0; i < 260; i++) { const v = 190 + r() * 65 | 0; g.fillStyle = `rgba(${v},${v},${v},.35)`; g.beginPath(); g.arc(r() * w, r() * h, 4 + r() * 16, 0, 7); g.fill(); } speck(g, w, h, 5000, .16); });
-  const road = marked => paint(256, 512, (g, w, h) => {
-    g.fillStyle = marked ? '#55555a' : '#77736e'; g.fillRect(0, 0, w, h); speck(g, w, h, 9000, .13);
-    const r = rng(5); for (let i = 0; i < 10; i++) { g.fillStyle = `rgba(20,20,24,${.05 + r() * .1})`; g.fillRect(r() * w, r() * h, 20 + r() * 60, 30 + r() * 90); }
-    g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(w * .2, 0, w * .1, h); g.fillRect(w * .7, 0, w * .1, h);
-    if (marked) { g.fillStyle = '#e8e6da'; g.fillRect(8, 0, 6, h); g.fillRect(w - 14, 0, 6, h); g.fillRect(w / 2 - 3, 0, 6, h * .5); }
+  const road = (marked, tone = marked ? '#4f5055' : '#6f6b67') => paint(512, 1024, (g, w, h) => {
+    g.fillStyle = tone; g.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 26000; i++) { const v = r() < .5 ? 18 : 205; g.fillStyle = `rgba(${v},${v},${v},${r() * .13})`; const s = .8 + r() * 1.3; g.fillRect(r() * w, r() * h, s, s); }
+    // soft old patches and tyre wear, drawn so the ends of the tile meet
+    for (let i = 0; i < 12; i++) { const x = r() * w, y = r() * h, q = 50 + r() * 90, a = .03 + r() * .05; for (const o of [-h, 0, h]) { const c = g.createRadialGradient(x, y + o, 4, x, y + o, q); c.addColorStop(0, `rgba(15,15,18,${a})`); c.addColorStop(1, 'rgba(15,15,18,0)'); g.fillStyle = c; g.fillRect(x - q, y + o - q, q * 2, q * 2); } }
+    for (const x of [.16, .33, .67, .84]) { const c = g.createLinearGradient(w * (x - .06), 0, w * (x + .06), 0); c.addColorStop(0, 'rgba(0,0,0,0)'); c.addColorStop(.5, 'rgba(0,0,0,.13)'); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(w * (x - .06), 0, w * .12, h); }
+    for (const e of [0, 1]) { const c = g.createLinearGradient(e ? w : 0, 0, e ? w - 26 : 26, 0); c.addColorStop(0, 'rgba(150,128,96,.7)'); c.addColorStop(1, 'rgba(150,128,96,0)'); g.fillStyle = c; g.fillRect(e ? w - 26 : 0, 0, 26, h); }
+    if (marked) { g.fillStyle = 'rgba(232,230,218,.82)'; g.fillRect(24, 0, 8, h); g.fillRect(w - 32, 0, 8, h); g.fillRect(w / 2 - 4, 0, 8, h * .5); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(80,80,85,${r() * .5})`; const x = [28, w - 28, w / 2][i % 3]; g.fillRect(x - 4 + r() * 8, r() * h, 1 + r() * 2, 1 + r() * 4); } g.globalCompositeOperation = 'source-over'; }
   });
   T.roadA = road(true); T.roadB = road(false);
+  T.tar = paint(512, 512, (g, w, h) => { g.fillStyle = '#4b4c51'; g.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 13000; i++) { const v = r() < .5 ? 18 : 205; g.fillStyle = `rgba(${v},${v},${v},${r() * .13})`; const s = .8 + r() * 1.3; g.fillRect(r() * w, r() * h, s, s); } });
+  T.leaf = paint(256, 256, (g, w, h) => { g.fillStyle = '#8f9a80'; g.fillRect(0, 0, w, h); const r = rng(17); for (let i = 0; i < 1500; i++) { const v = 120 + i / 1500 * 135 | 0, x = r() * w, y = r() * h, a = r() * 3.14, s = 5 + r() * 6; g.fillStyle = `rgb(${v},${v},${v * .9 | 0})`; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { if (x + ox < -12 || x + ox > w + 12 || y + oy < -12 || y + oy > h + 12) continue; g.beginPath(); g.ellipse(x + ox, y + oy, s, s * .42, a, 0, 7); g.fill(); } } });
   // Facades: eight rows, each row one storey tall and four bays wide.
   const R = 128, rows = 8, glow = document.createElement('canvas'); glow.width = 512; glow.height = R * rows; const e = glow.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, R * rows);
   T.facade = paint(1024, R * rows * 2, g => { g.scale(2, 2);

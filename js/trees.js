@@ -33,7 +33,7 @@ function sheet() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
 }
 // light falls on the crown as a whole, so both sides of a leaf card are lit the same
-const soft = m => { m.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); }; return m; };
+const soft = (m, clean) => { m.customProgramCacheKey = () => 'leaf' + !!clean; m.onBeforeCompile = s => { if (clean) s.fragmentShader = s.fragmentShader.replace('#include <map_fragment>', 'vec4 leafC=texture2D(map,vMapUv);leafC.rgb/=max(leafC.a,.12);diffuseColor*=leafC;'); s.fragmentShader = s.fragmentShader.replace('#include <normal_fragment_begin>', 'vec3 normal=normalize(vNormal);vec3 nonPerturbedNormal=normal;'); }; return m; };
 
 /* ---------- growing a tree ---------- */
 class Grow {
@@ -84,7 +84,7 @@ export const TREES = [...Object.keys(KIND), 'palm', 'palmyra', 'banana'];
 export function sortOf(k, x, z, id) { const v = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1; if (k === 'neem') return v < .3 ? 'neem' : v < .52 ? 'tamarind' : v < .7 ? 'mango' : v < .85 ? 'gulmohar' : v < .93 ? 'banyan' : 'neem'; if (k === 'palm') return v < .7 ? 'palm' : v < .87 ? 'palmyra' : 'banana'; if (k === 'forest') return id === 'ghat' ? v < .4 ? 'forest' : v < .75 ? 'shola' : 'silver' : v < .55 ? 'forest' : 'shola'; return k; }
 
 export function growAll(lite) {
-  const key = lite ? 'lo' : 'hi'; if (made[key]) return made[key]; SHEET ||= sheet(); const out = made[key] = { near: {}, far: {}, leaf: soft(new THREE.MeshLambertMaterial({ map: SHEET, vertexColors: true, alphaTest: .38, side: THREE.DoubleSide })) };
+  const key = lite ? 'lo' : 'hi'; if (made[key]) return made[key]; SHEET ||= sheet(); const out = made[key] = { near: {}, far: {}, leaf: soft(new THREE.MeshLambertMaterial({ map: SHEET, vertexColors: true, alphaTest: .38, side: THREE.DoubleSide }), 1) };
   for (const k of [...TREES, 'bush']) out.near[k] = (KIND[k] ? broad(KIND[k], lite) : FORM[k](lite)).done();
   // photograph every tree from the side
   const N = 4, P = lite ? 192 : 256, rt = new THREE.WebGLRenderTarget(N * P, N * P), sc = new THREE.Scene, flat = new THREE.MeshBasicMaterial({ map: SHEET, vertexColors: true, alphaTest: .3, side: THREE.DoubleSide }), box = []; flat.onBeforeCompile = s => { s.fragmentShader = s.fragmentShader.replace('#include <colorspace_fragment>', 'gl_FragColor=vec4(pow(gl_FragColor.rgb,vec3(1./2.2)),1.);'); };

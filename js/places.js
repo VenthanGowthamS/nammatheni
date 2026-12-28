@@ -7,6 +7,8 @@ import { busGroup, pedalBoat, parkedGeo, vmat, trafficGeos } from './vehicles.js
 import { SKIN, faceMat, headGeo, headAt, frame as bodyFrame, torso, drape, stander, hand, lookOf } from './people.js';
 import { Body } from './body.js';
 import { gopuram } from './landmarks.js';
+import { planNadar, raiseNadar } from './school.js';
+import { planKovil, raiseKovil } from './kovil.js';
 import { planShops } from './town.js';
 import { planDepot, raiseDepot, planGround, raiseGround, raiseHostel } from './grounds.js';
 
@@ -26,19 +28,20 @@ function plot(W, tx, tz, a, b, max = 2600, rank = 1, name = null) {
 export const SCHOOLS = [['நாடார் சரஸ்வதி ஆண்கள் பள்ளி', 'NADAR SARASWATHI BOYS HR. SEC. SCHOOL'], ['நாடார் சரஸ்வதி பெண்கள் பள்ளி', 'NADAR SARASWATHI GIRLS HR. SEC. SCHOOL'], ['நாடார் சரஸ்வதி பப்ளிக் ஸ்கூல்', 'NADAR SARASWATHI PUBLIC SCHOOL (CBSE)'], ['தேனி மேலப்பேட்டை மெட்ரிக் பள்ளி', 'T.M.H.N.U. MATRIC HR. SEC. SCHOOL'], ['நாடார் சரஸ்வதி கலைக் கல்லூரி', 'NADAR SARASWATHI COLLEGE OF ARTS & SCIENCE'], ['நாடார் சரஸ்வதி பொறியியல் கல்லூரி', 'NADAR SARASWATHI COLLEGE OF ENGG. & TECH.']];
 export function plan(W) {
   const P = (key, name, ta, text, p, near) => { const o = { key, name, ta, text, fx: 0, fz: 1, near, ...p }; const i = W.places.findIndex(q => q.key === key); i < 0 ? W.places.push(o) : W.places[i] = o; return o; };
-  W.live = []; W.moor = []; W.campus = [];
+  W.live = []; W.moor = []; W.campus = []; W.later = [];
   if (W.id === 'theni') {
     const l = Math.hypot(-45, 135), old = { x: -36, z: 66, ux: -45 / l, uz: 135 / l, a: 63, b: 18 }, r = W.road(-20, -12); old.y = r ? r.y : W.base(-20, -12); W.pads.push(old); W.oldbus = old; const e = [old.x - old.ux * 58, old.z - old.uz * 58];
     P('oldbus', 'Old Bus Stand', 'பழைய பேருந்து நிலையம்', 'The heart of Theni. Town buses and mini buses for every village start here. Press E to get off and walk around.', { x: e[0], z: e[1], y: old.y, road: r ? [r.s.ax + r.s.dx * r.t, r.s.az + r.s.dz * r.t] : e }, 34);
     const sch = (key, name, ta, text, q, o) => { if (!q) return; W.pads.push({ ...q, a: q.a + 2, b: q.b + 2 }); const f = frame(q.x, q.z, q.ux, q.uz), g = f.at(0, -q.b); W.campus.push({ ...q, f, ...o }); P(key, name, ta, text, { x: g[0], z: g[1], y: q.y, road: q.road }, 40); };
-    sch('school', 'Nadar Saraswathi Boys School', 'நாடார் சரஸ்வதி ஆண்கள் மேல்நிலைப் பள்ளி', 'NS school, on Forest Road. School is on. Press E, walk in through the gate, run along the corridors and take the stairs up.', plot(W, 822, -23, 50, 38, 1500, 1), { name: 'NADAR SARASWATHI BOYS HR. SEC. SCHOOL', ta: 'நாடார் சரஸ்வதி ஆண்கள் மேல்நிலைப் பள்ளி', wall: '#f4e8cc', trim: '#17685f', pil: '#1d7a72', rooms: 7, seed: 3, sex: 'boy', buses: [0, 3, 4, 5], real: 1 });
-    { const c = W.campus.at(-1); planGround(W, P, c); const h = plot(W, 690, -90, 21, 17, 700, 1, /Nadar Road|Nethaji/); if (h) { W.pads.push({ ...h, a: h.a + 1, b: h.b + 1 }); W.hostel = h; const g = frame(h.x, h.z, h.ux, h.uz).at(0, -h.b); P('hostel', 'NS School boys hostel', 'மாணவர் இல்லம்', 'The hostel of the Nadar Saraswathi boys school.', { x: g[0], z: g[1], y: h.y, road: h.road }, 26); } }
+    sch('school', 'Nadar Saraswathi Boys School', 'நாடார் சரஸ்வதி ஆண்கள் மேல்நிலைப் பள்ளி', 'NS school, on Forest Road. School is on. Press E, walk in through the gate, run along the corridors and take the stairs up.', planNadar(W)?.school, { name: 'NADAR SARASWATHI BOYS HR. SEC. SCHOOL', ta: 'நாடார் சரஸ்வதி ஆண்கள் மேல்நிலைப் பள்ளி', wall: '#f4e8cc', trim: '#17685f', pil: '#1d7a72', rooms: 7, seed: 3, sex: 'boy', buses: [0, 3, 4, 5], real: 1 });
+    if (W.nadar) { const c = W.nadar.yard, h = W.nadar.hostel, g = frame(h.x, h.z, h.ux, h.uz).at(0, -h.b); c.f = frame(c.x, c.z, c.ux, c.uz); c.buses = [0, 3, 4, 5]; W.pads.push({ ...c, a: c.a + 2, b: c.b + 2 }, { ...h, a: h.a + 1, b: h.b + 1 }); W.yard0 = c; W.hostel = h; planGround(W, P, c); P('hostel', 'NS School boys hostel', 'மாணவர் இல்லம்', 'Inside the school grounds, near the end of Nadar Road. The hostel of the Nadar Saraswathi boys school.', { x: g[0], z: g[1], y: h.y, road: h.road }, 26); } planKovil(W, P);
     sch('nsgirls', 'Nadar Saraswathi Girls School', 'நாடார் சரஸ்வதி பெண்கள் மேல்நிலைப் பள்ளி', 'NS girls school, near Edamal Street. Press E, walk in and look around.', plot(W, 217, -212, 40, 34, 1500, 1), { name: 'NADAR SARASWATHI GIRLS HR. SEC. SCHOOL', ta: 'நாடார் சரஸ்வதி பெண்கள் மேல்நிலைப் பள்ளி', wall: '#f3dfe6', trim: '#6b2a78', rooms: 5, seed: 5, sex: 'girl', buses: [1, 2, 1, 2] });
     sch('marymatha', 'Mary Matha Palligal', 'மேரி மாதா பள்ளிகள்', 'Another school you can walk into, near the New Bus Stand.', plot(W, 1965, 376, 40, 34, 900, 1), { name: 'MARY MATHA PALLIGAL', ta: 'மேரி மாதா பள்ளிகள்', wall: '#dcebf2', trim: '#1d5f9a', rooms: 5, seed: 8 });
     const top = { bg: '#c8102e', fg: '#ffe27a', edge: '#ffe27a' }; W.shops.push(
       { en: 'NAAGAR PAROTTA STALL', ta: 'நாகர் பரோட்டா ஸ்டால்', road: /Madurai Road/, x: -5, z: -42, w: 11, d: 10, floors: 1, style: top, stall: 1, key: 'naagar', name: 'Naagar Parotta Stall', text: 'The parotta stall facing the Old Bus Stand. Listen for the kothu parotta.' },
       { en: 'EVEREST HOTEL', ta: 'எவரெஸ்ட் ஹோட்டல்', road: /Periyakulam/, x: -102, z: -49, w: 13, d: 11, floors: 3, style: { bg: '#0b5fa5', fg: '#fff', edge: '#ffd94a' }, key: 'everest', name: 'Everest Hotel', text: 'On the street corner beside the Nehru statue. Known for its biryani.' },
-      { en: 'MUMMY DADDY', ta: 'மம்மி டாடி', road: /Madurai Road/, x: -47, z: 4, w: 13, d: 12, floors: 3, style: { bg: '#e23d8a', fg: '#fff', edge: '#fff' }, key: 'mummydaddy', name: 'Mummy Daddy', text: 'The shop beside the Old Bus Stand.' },
+      { en: 'MUMMY DADDY', ta: 'மம்மி டாடி', road: /NH85/, x: -83, z: 8, w: 13, d: 12, floors: 3, style: { bg: '#e23d8a', fg: '#fff', edge: '#fff' }, key: 'mummydaddy', name: 'Mummy Daddy', text: 'On Cumbum Road, next to the Old Bus Stand.' },
+      { en: 'SRI VINAYAGA ACHAGAM', ta: 'ஸ்ரீ விநாயகா அச்சகம்', road: /Subban/, x: -123, z: 126, w: 10, d: 9, floors: 2, style: { bg: '#7a0f1c', fg: '#ffe27a', edge: '#ffc21a' }, key: 'achagam', kind: 'book', name: 'Sri Vinayaga Achagam', text: 'The Costly Cards. Wedding cards and offset printing, on Subban Street near the mosque.' },
       { en: 'V.V.G STORES', ta: 'வி.வி.ஜி. ஸ்டோர்ஸ்', road: /NH85/, x: -131.6, z: 17.7, w: 15, d: 12, floors: 3, style: { bg: '#ffd21f', fg: '#b01020', edge: '#b01020' }, key: 'vvg', name: 'V.V.G Stores', text: 'The big household store on Cumbum Road, just past the Nehru statue.' });
     planShops(W); planDepot(W, P); W.clear.push([17, 21, 17]); // keeps the view of the entrance open
   }
@@ -66,8 +69,9 @@ export function plan(W) {
 export function raise(W) {
   const G = W.group, put = (geo, mat = W.mPlain) => { if (geo.empty) return; const m = new THREE.Mesh(geo.done(), mat); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
   for (const s of W.shops) if (s.at && !s.minor) { const b = s.at, f = -b.side, vx = -b.uz * f, vz = b.ux * f, q = [b.x + vx * (s.d / 2 + 2), b.z + vz * (s.d / 2 + 2)], r = W.road(...q); W.places.push({ key: s.key, name: s.name, ta: s.ta, text: s.text, x: b.x, z: b.z, y: r ? r.y : W.ground(...q), fx: vx, fz: vz, road: r ? [r.s.ax + r.s.dx * r.t, r.s.az + r.s.dz * r.t] : q, near: 17 }); if (s.stall) stall(W, G, q, vx, vz, r ? r.y : W.ground(...q)); }
-  if (W.oldbus) { busStand(W, G, put); vendors(W, G, frame(W.oldbus.x, W.oldbus.z, W.oldbus.ux, W.oldbus.uz), W.oldbus.y + .02); flushHeads(G); } if (W.depot) raiseDepot(W, G); if (W.play) raiseGround(W, G, { SCHOOLS }); if (W.hostel) raiseHostel(W, G);
-  for (const c of W.campus) { campus(W, G, put, c); flushHeads(c.g); }
+  if (W.oldbus) { busStand(W, G, put); vendors(W, G, frame(W.oldbus.x, W.oldbus.z, W.oldbus.ux, W.oldbus.uz), W.oldbus.y + .02); flushHeads(G); } // big places further out are built in a quiet moment, or before the block they stand in is needed
+  const late = (o, r, f) => W.later.push({ x: o.x, z: o.z, r, f }); if (W.depot) late(W.depot, 125, () => raiseDepot(W, G)); if (W.play) late(W.play, 85, () => raiseGround(W, G, { SCHOOLS })); if (W.hostel) late(W.hostel, 50, () => raiseHostel(W, G)); if (W.nadar) late(W.yard0, 100, () => raiseNadar(W, G)); if (W.petha) late(W.petha, 30, () => raiseKovil(W, G));
+  for (const c of W.campus) late(c, 85, () => { campus(W, G, put, c); flushHeads(c.g); });
   if (W.hillFolk) { const B = new Geo; W.hillFolk.forEach((h, i) => { const r = rng(i * 7 + 3); let n = 0; const y = h.y ?? W.ground(h.x, h.z); person(null, h.pick ? () => n++ ? r() : .1 : r, h.x, y, h.z, h.a, 'stand'); if (h.pick) { const s = Math.sin(h.a), c = Math.cos(h.a); B.add(new THREE.CylinderGeometry(.24, .15, .5, 9), '#b98a4a', h.x - s * .3, y + 1.12, h.z - c * .3); B.add(SPH, '#8fc24a', h.x - s * .3, y + 1.38, h.z - c * .3, 0, 0, 0, .23, .1, .23); } }); put(B); flushHeads(G); }
   if (W.rockF) rock(W, G, put);
   if (W.dockF) { dock(W, G, put); flushHeads(G); }

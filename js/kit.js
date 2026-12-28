@@ -9,13 +9,24 @@ export const pick = (r, a) => a[Math.floor(r() * a.length)];
 const colours = new Map();
 export const col = h => { let c = colours.get(h); if (!c) colours.set(h, c = new THREE.Color(h)); return c; };
 
+const M1 = new THREE.Matrix4, M3 = new THREE.Matrix3, V1 = new THREE.Vector3, V2 = new THREE.Vector3, Q1 = new THREE.Quaternion, E1 = new THREE.Euler, lists = new WeakMap;
+// the numbers of a shape as one plain list, unpacked once where they are stored small
+const plainList = (a, w = a.itemSize) => { if (!a.normalized && !a.isInterleavedBufferAttribute && a.itemSize === w) return a.array; let q = lists.get(a); if (!q) { q = new Float64Array(a.count * w); for (let i = 0; i < a.count; i++) for (let j = 0; j < w; j++) q[i * w + j] = a.getComponent(i, j); lists.set(a, q); } return q; };
+// the ball a shape fits in, the same answer as three.js gives but quicker
+export function ballOf(g) {
+  const a = g.attributes.position; if (!a?.count || a.isInterleavedBufferAttribute || a.normalized) return g.computeBoundingSphere(); const P = a.array, L = a.count * 3; let x0 = Infinity, y0 = x0, z0 = x0, x1 = -x0, y1 = x1, z1 = x1, r = 0;
+  for (let i = 0; i < L; i += 3) { const x = P[i], y = P[i + 1], z = P[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+  const cx = (x0 + x1) * .5, cy = (y0 + y1) * .5, cz = (z0 + z1) * .5; for (let i = 0; i < L; i += 3) { const x = P[i] - cx, y = P[i + 1] - cy, z = P[i + 2] - cz, d = x * x + y * y + z * z; if (d > r) r = d; }
+  g.boundingSphere = new THREE.Sphere(new THREE.Vector3(cx, cy, cz), Math.sqrt(r));
+}
+
 // Collects coloured boxes, quads and three.js shapes into one mesh.
 export class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; }
   quad(a, b, c, d, n, k, uv = [0, 0, 1, 1]) {
     const s = this.p.length / 3; k = k.isColor ? k : col(k);
-    this.p.push(...a, ...b, ...c, ...d);
-    for (let i = 0; i < 4; i++) { this.n.push(n[0], n[1], n[2]); this.c.push(k.r, k.g, k.b); }
+    this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); const x = n[0], y = n[1], z = n[2], r = k.r, g = k.g, l = k.b;
+    this.n.push(x, y, z, x, y, z, x, y, z, x, y, z); this.c.push(r, g, l, r, g, l, r, g, l, r, g, l);
     this.u.push(uv[0], uv[1], uv[2], uv[1], uv[2], uv[3], uv[0], uv[3]);
     this.i.push(s, s + 1, s + 2, s, s + 2, s + 3);
   }
@@ -36,19 +47,19 @@ export class Geo {
     this.flat(x, z, ux, uz, w, d, y0 + h, k, uv);
   }
   add(g, k, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) {
-    const m = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
-    return this.addM(g, k, m);
+    return this.addM(g, k, M1.compose(V1.set(x, y, z), Q1.setFromEuler(E1.set(rx, ry, rz, 'XYZ')), V2.set(sx, sy, sz)));
   }
   addM(g, k, m) {
     if (g === SPH || g === CYL8) { const e = m.elements, q = Math.max(Math.hypot(e[0], e[1], e[2]), Math.hypot(e[8], e[9], e[10])); if (g === SPH) g = this.lo || q < .075 ? SPH_XS : q < .22 ? SPH_S : SPH; else if (this.lo) g = CYL_S; }
-    g.userData.slim = 1; const s = this.p.length / 3, P = g.attributes.position, N = g.attributes.normal, U = g.attributes.uv, v = new THREE.Vector3(), nm = new THREE.Matrix3().getNormalMatrix(m); k = k.isColor ? k : col(k);
-    const K = g.attributes.color;
-    for (let i = 0; i < P.count; i++) {
-      v.fromBufferAttribute(P, i).applyMatrix4(m); this.p.push(v.x, v.y, v.z);
-      v.fromBufferAttribute(N, i).applyMatrix3(nm).normalize(); this.n.push(v.x, v.y, v.z);
-      K ? this.c.push(k.r * K.getX(i), k.g * K.getY(i), k.b * K.getZ(i)) : this.c.push(k.r, k.g, k.b); U ? this.u.push(U.getX(i), U.getY(i)) : this.u.push(0, 0);
+    g.userData.slim = 1; const s = this.p.length / 3, A = g.attributes, count = A.position.count, P = plainList(A.position, 3), N = plainList(A.normal, 3), U = A.uv && plainList(A.uv, 2), K = A.color && plainList(A.color, 3), e = m.elements, f = M3.getNormalMatrix(m).elements; k = k.isColor ? k : col(k);
+    // written out in full because it runs a million times while an area loads
+    const { p, n, c, u } = this, r = k.r, gr = k.g, b = k.b, e0 = e[0], e1 = e[1], e2 = e[2], e4 = e[4], e5 = e[5], e6 = e[6], e8 = e[8], e9 = e[9], e10 = e[10], ex = e[12], ey = e[13], ez = e[14], f0 = f[0], f1 = f[1], f2 = f[2], f3 = f[3], f4 = f[4], f5 = f[5], f6 = f[6], f7 = f[7], f8 = f[8];
+    for (let i = 0, j = 0; i < count; i++, j += 3) {
+      let x = P[j], y = P[j + 1], z = P[j + 2]; p.push(e0 * x + e4 * y + e8 * z + ex, e1 * x + e5 * y + e9 * z + ey, e2 * x + e6 * y + e10 * z + ez);
+      x = N[j]; y = N[j + 1]; z = N[j + 2]; const a = f0 * x + f3 * y + f6 * z, d = f1 * x + f4 * y + f7 * z, h = f2 * x + f5 * y + f8 * z, l = 1 / (Math.sqrt(a * a + d * d + h * h) || 1); n.push(a * l, d * l, h * l);
+      if (K) c.push(r * K[j], gr * K[j + 1], b * K[j + 2]); else c.push(r, gr, b); if (U) u.push(U[i * 2], U[i * 2 + 1]); else u.push(0, 0);
     }
-    if (g.index) for (let i = 0; i < g.index.count; i++) this.i.push(s + g.index.getX(i)); else for (let i = 0; i < P.count; i++) this.i.push(s + i);
+    const I = this.i; if (g.index) { const q = g.index.array; for (let i = 0, l = g.index.count; i < l; i++) I.push(s + q[i]); } else for (let i = 0; i < count; i++) I.push(s + i);
     return this;
   }
   tube(a, b, r, k, seg = 6) {
@@ -73,7 +84,7 @@ export class Geo {
     g.setAttribute('position', f(this.p)); { const n = this.n, q = new Int8Array(n.length / 3 * 4); for (let i = 0, j = 0; i < n.length; i += 3, j += 4) { q[j] = Math.round(n[i] * 127); q[j + 1] = Math.round(n[i + 1] * 127); q[j + 2] = Math.round(n[i + 2] * 127); } g.setAttribute('normal', new THREE.BufferAttribute(q, 4, true)); } g.setAttribute('color', f(this.c));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2));
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
-    g.computeBoundingSphere(); this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; return this.made = g;
+    ballOf(g); this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; return this.made = g;
   }
 }
 // a closed skin: at(v, t) is the point v of the way up at angle t (0 is the front), shade(v, t) darkens the folds
@@ -93,7 +104,7 @@ export function slim(root) {
     if (A.normal?.array instanceof Float32Array && !A.normal.isInterleavedBufferAttribute) { const s = A.normal.array, d = new Int8Array(n * 4); for (let i = 0; i < n; i++) for (let j = 0; j < 3; j++) d[i * 4 + j] = Math.round(clamp(s[i * 3 + j], -1, 1) * 127); g.setAttribute('normal', new THREE.BufferAttribute(d, 4, true)); }
     if (A.color?.array instanceof Float32Array && A.color.itemSize === 3) { const s = A.color.array, d = new Uint16Array(n * 3); let hi = 0; for (let i = 0; i < s.length; i++) if (s[i] > hi) hi = s[i]; if (hi <= 1.001) { for (let i = 0; i < s.length; i++) d[i] = Math.round(clamp(s[i], 0, 1) * 65535); g.setAttribute('color', new THREE.BufferAttribute(d, 3, true)); } }
     if (g.index && n < 65536 && g.index.array instanceof Uint32Array) g.setIndex(new THREE.BufferAttribute(new Uint16Array(g.index.array), 1));
-    g.boundingSphere || g.computeBoundingSphere(); for (const a of [...Object.values(g.attributes), g.index]) if (a && !a.isInterleavedBufferAttribute) a.onUpload(gone); });
+    g.boundingSphere || ballOf(g); for (const a of [...Object.values(g.attributes), g.index]) if (a && !a.isInterleavedBufferAttribute) a.onUpload(gone); });
 }
 export function paint(w, h, f, o = {}) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; f(c.getContext('2d'), w, h);
@@ -230,8 +241,12 @@ const EN = Object.fromEntries(`தேனி|THENI
 const TA = /[\u0b80-\u0bff]/; export function en(s) { const n = s.match(/^\s*\d+\s+/)?.[0] || '', t = s.slice(n.length).trim(); if (EN[t]) return EN[t]; const c = t.match(/^(\D+?)\s+(\d+)$/); if (c && EN[c[1]]) return EN[c[1]] + ' ' + c[2]; const p = t.split(/\s+([–·])\s+/); if (p.length < 3) return null; const o = p.map((q, i) => i % 2 ? q : EN[q.trim()]); return o.every(Boolean) ? o.join(' ') : null; }
 // the lines of a board, with the English added where there was only Tamil
 export function both(lines) { if (!lines.some(s => TA.test(s)) || lines.some(s => /[A-Za-z]{3}/.test(s))) return lines; const e = lines.map(en).filter(Boolean); return e.length ? [...lines, e.join(' ')] : lines; }
+const none = () => { };
+// a plain picture that stands in until a board has its own
+export const BLANK = (() => { const c = document.createElement('canvas'); c.width = c.height = 4; const g = c.getContext('2d'); g.fillStyle = '#d8cdb8'; g.fillRect(0, 0, 4, 4); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; })();
 export function board(lines, { one = false, w = 8, h = 2, bg = '#0a6b3d', fg = '#fff', edge = '#fff' } = {}) {
-  lines = both(lines); const k = Math.min(128, 1024 / w), t = paint(Math.round(w * k), Math.round(h * k), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = edge; g.lineWidth = H * .03; g.strokeRect(H * .05, H * .05, W - H * .1, H * .9); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = lines.length; lines.forEach((s, i) => { g.font = `800 ${H * .74 / n}px ${FONT}`; g.fillText(s, W / 2, H * (.12 + .76 * (i + .56) / n), W * .9); }); });
-  const m = new THREE.Mesh(twoSided(w, h, one), new THREE.MeshLambertMaterial({ map: t, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: .12, side: THREE.FrontSide }));
-  return m;
+  lines = both(lines); const k = Math.min(128, 1024 / w), t = () => paint(Math.round(w * k), Math.round(h * k), (g, W, H) => { g.fillStyle = bg; g.fillRect(0, 0, W, H); g.strokeStyle = edge; g.lineWidth = H * .03; g.strokeRect(H * .05, H * .05, W - H * .1, H * .9); g.fillStyle = fg; g.textAlign = 'center'; g.textBaseline = 'middle'; const n = lines.length; lines.forEach((s, i) => { g.font = `800 ${H * .74 / n}px ${FONT}`; g.fillText(s, W / 2, H * (.12 + .76 * (i + .56) / n), W * .9); }); });
+  const M = new THREE.MeshLambertMaterial({ map: BLANK, emissive: 0xffffff, emissiveMap: BLANK, emissiveIntensity: .12, side: THREE.FrontSide }), m = new THREE.Mesh(twoSided(w, h, one), M);
+  // the words are painted the first time the board is on the screen, not while the area loads
+  m.onBeforeRender = () => { m.onBeforeRender = none; M.map = M.emissiveMap = t(); }; return m;
 }

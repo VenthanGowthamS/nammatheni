@@ -26,9 +26,11 @@ drop function if exists public.nt_key_ok(text);
 drop function if exists public.nt_hit(text, text, text, text, text, text, text, text);
 
 -- Count of people who started a ride.
+-- 24: connections in India that opened the game before the count began
+-- (28 Dec 2026, 11:22 IST), from Cloudflare's records.
 create or replace function public.nt_players() returns integer
 language sql stable security definer set search_path = public as $$
-  select count(*)::int from nt_visitors where played and not mine
+  select 24 + count(*)::int from nt_visitors where played and not mine
 $$;
 
 -- Record an open or a first ride. Answers the player count.

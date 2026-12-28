@@ -436,7 +436,7 @@ let started = false;
 async function begin(o = {}) {
   sound(true); if (o.ride || o.zone && o.zone !== S.zone) choose({ zone: o.zone, ride: o.ride }); const id = S.zone, V = $('#veil');
   if (S.ready !== id || W?.id !== id) { V.hidden = false; V.querySelector('b').textContent = o.title || ZONES.find(z => z[0] === id)[1]; if (!await prepare() || S.zone !== id) { V.hidden = true; return; } }
-  const again = started && !o.key && !o.ride; started = true; V.hidden = true; if (o.ride && S.ride !== P.type) setRide(o.ride); S.mode = 'ride'; FP.show(false); $('#hud').hidden = false; snapCam(); clock = performance.now(); hint(); if (again) return; startTour();
+  const again = started && !o.key && !o.ride; started = true; V.hidden = true; if (o.ride && S.ride !== P.type) setRide(o.ride); S.mode = 'ride'; FP.show(false); $('#hud').hidden = false; snapCam(); clock = performance.now(); hint(); if (again) return; dispatchEvent(new Event('namma:play')); startTour();
   if (o.key) { const q = W.places.find(q => q.key === o.key), i = tour ? tour.L.findIndex(l => l[0] === o.key) : -1; if (q) { const T2 = tour; jump(q); tour = T2; if (i >= 0) { tour.i = i; tour.st = 'go'; } if (tour) aim(); if (o.title) say(o.ta, o.title, i >= 0 && tour.L[i][1] ? tour.L[i][1] + '.' : SPEC[S.ride].tip || q.text, 9); } }
   else if (id === 'theni') { look.yaw = .62; look.idle = -6; say('பழைய பேருந்து நிலையம்', 'Old Bus Stand, Theni', 'The stand is on your left. ' + (touch ? 'Use the arrows to ride.' : 'Press E to get off and walk in.'), 9); }
 }

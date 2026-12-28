@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Namma Theni · visitors</title>
+<meta name="robots" content="noindex,nofollow">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="img/icon.png">
+<style>
+:root{--red:#c8102e;--yel:#ffc21a;--ink:#2b0f16;--pap:#fff8e8}
+*{box-sizing:border-box}body{margin:0;background:var(--pap);color:var(--ink);font:500 15px/1.4 system-ui,sans-serif;padding:18px max(18px,4vw) 40px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:26px 0 8px}p{margin:0 0 8px}small,.dim{color:#7a5a60}
+button,input{font:inherit}button{background:var(--red);color:#fff;border:0;border-radius:8px;padding:8px 14px;cursor:pointer}button.soft{background:#f3e3c2;color:var(--ink)}
+input{padding:8px 10px;border:1px solid #d8c6a6;border-radius:8px;width:min(320px,100%)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px;margin-top:12px}
+.card{background:#fff;border-radius:10px;padding:10px 12px;box-shadow:0 1px 3px #2b0f161a}.card b{display:block;font-size:28px;font-variant-numeric:tabular-nums}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(420px,100%),1fr));gap:0 24px}
+table{border-collapse:collapse;width:100%;background:#fff;border-radius:10px;overflow:hidden;box-shadow:0 1px 3px #2b0f161a}
+th,td{text-align:left;padding:6px 10px;border-bottom:1px solid #f0e4cc;vertical-align:top}th{background:#f3e3c2;font-size:13px}td.n,th.n{text-align:right;font-variant-numeric:tabular-nums}
+.bar{display:inline-block;height:8px;background:var(--yel);border-radius:4px;vertical-align:middle;margin-left:6px}
+code{font-size:12px;background:#f3e3c2;padding:1px 5px;border-radius:4px}
+#login,#err{margin-top:16px}#err{color:var(--red)}
+</style>
+</head>
+<body>
+<h1>Namma Theni visitors</h1>
+<p class="dim">Private. Counts are anonymous: a random id per browser, a rough place from the connection, and the link they came from. Your own devices are left out.</p>
+<form id="login" hidden><p>Enter the stats key you set in Cloudflare.</p><input id="key" type="password" autocomplete="current-password" placeholder="Stats key"> <button>Open</button></form>
+<p id="err" hidden></p>
+<main id="out" hidden>
+  <p><small id="at"></small> <button class="soft" id="reload">Refresh</button> <button class="soft" id="me"></button> <button class="soft" id="out-btn">Forget key</button></p>
+  <div class="cards" id="cards"></div>
+  <div class="grid">
+    <section><h2>By country</h2><table id="countries"></table></section>
+    <section><h2>By link they came from</h2><table id="sources"></table><p class="dim" style="margin-top:6px">Tip: share links like <code>nammatheni.pages.dev/?src=theni-friends</code> so each group shows up here by name.</p></section>
+  </div>
+  <section><h2>By place</h2><table id="places"></table></section>
+  <div class="grid">
+    <section><h2>Last 30 days (India time)</h2><table id="daily"></table></section>
+    <section><h2>Devices</h2><table id="devices"></table></section>
+  </div>
+  <section><h2>Latest visitors</h2><table id="recent"></table></section>
+</main>
+<script>
+const $ = s => document.querySelector(s), KEY = 'namma-theni:stats-key', MY = localStorage.getItem('namma-theni:visitor-id');
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+const num = n => (+n || 0).toLocaleString('en-IN');
+const flag = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) + ' ' : '';
+const names = new Intl.DisplayNames(['en'], { type: 'region' });
+const country = cc => { try { return /^[A-Z]{2}$/.test(cc) ? flag(cc) + names.of(cc) : esc(cc || '?'); } catch { return esc(cc); } };
+const when = ms => ms ? new Date(ms).toLocaleString('en-IN', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }) : '';
+let data = null;
+
+function table(el, head, rows, max) {
+  const top = max || Math.max(1, ...rows.map(r => +r[1] || 0));
+  el.innerHTML = '<tr>' + head.map((h, i) => `<th${i ? ' class="n"' : ''}>${h}</th>`).join('') + '</tr>' +
+    (rows.length ? rows.map(r => '<tr>' + r.map((c, i) => i ? `<td class="n">${c}${i === 1 && typeof r[1] === 'number' ? `<span class="bar" style="width:${Math.round(60 * r[1] / top)}px"></span>` : ''}</td>` : `<td>${c}</td>`).join('') + '</tr>').join('')
+      : `<tr><td colspan="${head.length}" class="dim">No visitors yet</td></tr>`);
+}
+
+function draw() {
+  const d = data, t = d.totals;
+  $('#at').textContent = 'Updated ' + when(d.at);
+  $('#cards').innerHTML = [
+    ['People who played', t.players], ['Visitors', t.visitors], ['Here now (5 min)', t.live_5m], ['Last 24 hours', t.active_24h],
+    ['Last 7 days', t.active_7d], ['Came back', t.came_back], ['Page opens', t.opens], ['Your devices (left out)', t.own_devices],
+  ].map(([k, v]) => `<div class="card"><small>${k}</small><b>${num(v)}</b></div>`).join('');
+  table($('#countries'), ['Country', 'Visitors', 'Played'], d.countries.map(r => [country(r.country), r.visitors, num(r.players)]));
+  table($('#sources'), ['Came from', 'Visitors', 'Played'], d.sources.map(r => [esc(r.source), r.visitors, num(r.players)]));
+  table($('#places'), ['Place', 'Visitors', 'Played'], d.places.map(r => [esc([r.city, r.region].filter(x => x && x !== '?').join(', ') || 'Unknown') + ' <small>' + flag(r.country) + '</small>', r.visitors, num(r.players)]));
+  table($('#daily'), ['Day', 'Visitors', 'New', 'Opens'], d.daily.map(r => [esc(r.day), r.visitors, num(r.new_visitors), num(r.opens)]));
+  table($('#devices'), ['Device', 'Visitors'], d.devices.map(r => [esc(r.device), r.visitors]));
+  $('#recent').innerHTML = '<tr><th>Last seen</th><th>Place</th><th>Came from</th><th>Device</th><th class="n">Opens</th><th>Played</th><th></th></tr>' +
+    d.recent.map(r => `<tr><td>${when(r.last_seen)}<br><small>first ${when(r.first_seen)}</small></td><td>${esc([r.city, r.region].filter(Boolean).join(', ') || '?')} <small>${flag(r.country)}</small></td><td>${esc(r.source)}</td><td>${esc(r.device)}</td><td class="n">${num(r.visits)}</td><td>${r.played ? 'Yes' : ''}</td><td>${r.id === MY ? '<b>This device</b> ' : ''}<button class="soft" data-id="${esc(r.id)}" data-mine="${r.mine ? 0 : 1}">${r.mine ? 'Count it' : 'Mine, leave out'}</button></td></tr>`).join('');
+  const meRow = d.recent.find(r => r.id === MY);
+  $('#me').hidden = !MY;
+  $('#me').textContent = meRow && meRow.mine ? 'This device is left out' : 'Leave this device out';
+  $('#me').dataset.mine = meRow && meRow.mine ? 0 : 1;
+}
+
+async function call(method, body) {
+  const r = await fetch('/api/stats', { method, headers: { 'x-stats-key': localStorage.getItem(KEY) || '', 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { localStorage.removeItem(KEY); throw new Error('That key did not match.'); }
+  if (r.status === 503) throw new Error('The counter is not set up yet on Cloudflare (database or stats key missing).');
+  if (!r.ok || !j.ok) throw new Error('Could not load the numbers. Try again in a minute.');
+  return j;
+}
+
+async function load() {
+  $('#err').hidden = true;
+  if (!localStorage.getItem(KEY)) { $('#login').hidden = false; $('#out').hidden = true; return; }
+  try { data = await call('GET'); $('#login').hidden = true; $('#out').hidden = false; draw(); }
+  catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; if (!localStorage.getItem(KEY)) $('#login').hidden = false; }
+}
+
+async function mark(id, mine) { try { await call('POST', { id, mine: !!+mine }); await load(); } catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; } }
+
+$('#login').onsubmit = e => { e.preventDefault(); localStorage.setItem(KEY, $('#key').value.trim()); $('#key').value = ''; load(); };
+$('#reload').onclick = load;
+$('#out-btn').onclick = () => { localStorage.removeItem(KEY); load(); };
+$('#me').onclick = () => MY && mark(MY, $('#me').dataset.mine);
+$('#recent').onclick = e => { const b = e.target.closest('button[data-id]'); if (b) mark(b.dataset.id, b.dataset.mine); };
+load();
+</script>
+</body>
+</html>

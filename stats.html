@@ -25,7 +25,7 @@ code{font-size:12px;background:#f3e3c2;padding:1px 5px;border-radius:4px}
 <body>
 <h1>Namma Theni visitors</h1>
 <p class="dim">Private. Counts are anonymous: a random id per browser, a rough place from the connection, and the link they came from. Your own devices are left out.</p>
-<form id="login" hidden><p>Enter the stats key you set in Cloudflare.</p><input id="key" type="password" autocomplete="current-password" placeholder="Stats key"> <button>Open</button></form>
+<form id="login" hidden><p id="ask">Enter your stats key.</p><input id="key" type="password" autocomplete="current-password" placeholder="Stats key" minlength="8"> <button id="keybtn">Open</button></form>
 <p id="err" hidden></p>
 <main id="out" hidden>
   <p><small id="at"></small> <button class="soft" id="reload">Refresh</button> <button class="soft" id="me"></button> <button class="soft" id="out-btn">Forget key</button></p>
@@ -43,6 +43,8 @@ code{font-size:12px;background:#f3e3c2;padding:1px 5px;border-radius:4px}
 </main>
 <script>
 const $ = s => document.querySelector(s), KEY = 'namma-theni:stats-key', MY = localStorage.getItem('namma-theni:visitor-id');
+const SB = 'https://eoiaexdbnyzysolgwitw.supabase.co/rest/v1/rpc/', SBKEY = 'sb_publishable_Tst1x0WwRtjbneQF2a_C-g_2KmrfihS';
+let setup = false;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const num = n => (+n || 0).toLocaleString('en-IN');
 const flag = cc => /^[A-Z]{2}$/.test(cc || '') ? String.fromCodePoint(...[...cc].map(c => 127397 + c.charCodeAt(0))) + ' ' : '';
@@ -67,36 +69,47 @@ function draw() {
   ].map(([k, v]) => `<div class="card"><small>${k}</small><b>${num(v)}</b></div>`).join('');
   table($('#countries'), ['Country', 'Visitors', 'Played'], d.countries.map(r => [country(r.country), r.visitors, num(r.players)]));
   table($('#sources'), ['Came from', 'Visitors', 'Played'], d.sources.map(r => [esc(r.source), r.visitors, num(r.players)]));
-  table($('#places'), ['Place', 'Visitors', 'Played'], d.places.map(r => [esc([r.city, r.region].filter(x => x && x !== '?').join(', ') || 'Unknown') + ' <small>' + flag(r.country) + '</small>', r.visitors, num(r.players)]));
+  table($('#places'), ['Place', 'Visitors', 'Played'], d.places.map(r => [esc([r.city, r.region].filter(Boolean).join(', ') || (r.tz ? 'Time zone ' + r.tz : 'Unknown')) + ' <small>' + flag(r.country) + '</small>', r.visitors, num(r.players)]));
   table($('#daily'), ['Day', 'Visitors', 'New', 'Opens'], d.daily.map(r => [esc(r.day), r.visitors, num(r.new_visitors), num(r.opens)]));
   table($('#devices'), ['Device', 'Visitors'], d.devices.map(r => [esc(r.device), r.visitors]));
   $('#recent').innerHTML = '<tr><th>Last seen</th><th>Place</th><th>Came from</th><th>Device</th><th class="n">Opens</th><th>Played</th><th></th></tr>' +
-    d.recent.map(r => `<tr><td>${when(r.last_seen)}<br><small>first ${when(r.first_seen)}</small></td><td>${esc([r.city, r.region].filter(Boolean).join(', ') || '?')} <small>${flag(r.country)}</small></td><td>${esc(r.source)}</td><td>${esc(r.device)}</td><td class="n">${num(r.visits)}</td><td>${r.played ? 'Yes' : ''}</td><td>${r.id === MY ? '<b>This device</b> ' : ''}<button class="soft" data-id="${esc(r.id)}" data-mine="${r.mine ? 0 : 1}">${r.mine ? 'Count it' : 'Mine, leave out'}</button></td></tr>`).join('');
+    d.recent.map(r => `<tr><td>${when(r.last_seen)}<br><small>first ${when(r.first_seen)}</small></td><td>${esc([r.city, r.region].filter(Boolean).join(', ') || r.tz || '?')} <small>${flag(r.country)}</small></td><td>${esc(r.source)}</td><td>${esc(r.device)}</td><td class="n">${num(r.visits)}</td><td>${r.played ? 'Yes' : ''}</td><td>${r.id === MY ? '<b>This device</b> ' : ''}<button class="soft" data-id="${esc(r.id)}" data-mine="${r.mine ? 0 : 1}">${r.mine ? 'Count it' : 'Mine, leave out'}</button></td></tr>`).join('');
   const meRow = d.recent.find(r => r.id === MY);
   $('#me').hidden = !MY;
   $('#me').textContent = meRow && meRow.mine ? 'This device is left out' : 'Leave this device out';
   $('#me').dataset.mine = meRow && meRow.mine ? 0 : 1;
 }
 
-async function call(method, body) {
-  const r = await fetch('/api/stats', { method, headers: { 'x-stats-key': localStorage.getItem(KEY) || '', 'content-type': 'application/json' }, body: body && JSON.stringify(body) });
-  const j = await r.json().catch(() => ({}));
-  if (r.status === 401) { localStorage.removeItem(KEY); throw new Error('That key did not match.'); }
-  if (r.status === 503) throw new Error('The counter is not set up yet on Cloudflare (database or stats key missing).');
-  if (!r.ok || !j.ok) throw new Error('Could not load the numbers. Try again in a minute.');
+async function rpc(name, args = {}) {
+  let r;
+  try { r = await fetch(SB + name, { method: 'POST', headers: { apikey: SBKEY, 'content-type': 'application/json' }, body: JSON.stringify(args) }); }
+  catch { throw new Error('Could not reach the counter. Check your connection and try again.'); }
+  const j = await r.json().catch(() => null);
+  if (!r.ok) { if (j && /wrong key/.test(j.message || '')) { localStorage.removeItem(KEY); throw new Error('That key did not match.'); } throw new Error((j && j.message) || 'Could not load the numbers. Try again in a minute.'); }
   return j;
 }
 
 async function load() {
   $('#err').hidden = true;
-  if (!localStorage.getItem(KEY)) { $('#login').hidden = false; $('#out').hidden = true; return; }
-  try { data = await call('GET'); $('#login').hidden = true; $('#out').hidden = false; draw(); }
-  catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; if (!localStorage.getItem(KEY)) $('#login').hidden = false; }
+  if (!localStorage.getItem(KEY)) {
+    setup = !(await rpc('nt_key_is_set').catch(() => true));
+    $('#ask').textContent = setup ? 'First time here: choose a stats key (at least 8 characters, longer is safer). Only this key opens this page, so keep it somewhere safe.' : 'Enter your stats key.';
+    $('#keybtn').textContent = setup ? 'Set key' : 'Open';
+    $('#key').autocomplete = setup ? 'new-password' : 'current-password';
+    $('#login').hidden = false; $('#out').hidden = true; return;
+  }
+  try { data = await rpc('nt_stats', { p_key: localStorage.getItem(KEY) }); $('#login').hidden = true; $('#out').hidden = false; draw(); }
+  catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; if (!localStorage.getItem(KEY)) load(); }
 }
 
-async function mark(id, mine) { try { await call('POST', { id, mine: !!+mine }); await load(); } catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; } }
+async function mark(id, mine) { try { await rpc('nt_mark', { p_key: localStorage.getItem(KEY), p_id: id, p_mine: !!+mine }); await load(); } catch (e) { $('#err').textContent = e.message; $('#err').hidden = false; } }
 
-$('#login').onsubmit = e => { e.preventDefault(); localStorage.setItem(KEY, $('#key').value.trim()); $('#key').value = ''; load(); };
+$('#login').onsubmit = async e => {
+  e.preventDefault(); const k = $('#key').value.trim();
+  if (k.length < 8) { $('#err').textContent = 'Use at least 8 characters.'; $('#err').hidden = false; return; }
+  if (setup) { try { if (!(await rpc('nt_set_key', { p_key: k }))) throw new Error('A key was already set. Enter that key instead.'); } catch (x) { $('#err').textContent = x.message; $('#err').hidden = false; setup = false; return load(); } }
+  localStorage.setItem(KEY, k); $('#key').value = ''; load();
+};
 $('#reload').onclick = load;
 $('#out-btn').onclick = () => { localStorage.removeItem(KEY); load(); };
 $('#me').onclick = () => MY && mark(MY, $('#me').dataset.mine);

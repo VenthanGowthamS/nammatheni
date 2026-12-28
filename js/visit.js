@@ -1,12 +1,14 @@
 // Anonymous visitor count, the same idea as the Pannaipuram app:
 // each browser gets a random id the first time, kept in localStorage.
-// On open we tell /api/hit the id and the link the visitor came from;
-// on the first ride we tell it "play". Cloudflare adds a rough place
-// (country, state, city). No name, contact or exact location is sent.
-// If the counter is not there (for example on another host), nothing shows.
+// On open we send the id and the link the visitor came from; on the first
+// ride we send "play". The site's /api/hit adds a rough place (country,
+// state, city) from Cloudflare. If /api/hit is not there (another host, or
+// a deploy without Functions), we save straight to Supabase with only the
+// browser's time zone as the place. No name, contact or exact location.
 
 const KEY = 'namma-theni:visitor-id';
-const API = '/api/';
+export const SUPABASE_URL = 'https://eoiaexdbnyzysolgwitw.supabase.co';
+export const SUPABASE_KEY = 'sb_publishable_Tst1x0WwRtjbneQF2a_C-g_2KmrfihS';
 
 function visitorId() {
   try {
@@ -43,14 +45,30 @@ export function sourceOf(search = location.search, referrer = document.referrer,
   return 'direct';
 }
 
-const send = (ev, extra = {}) => {
+const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
+const device = () => /iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent) ? 'tablet' : /Mobi|iPhone|Android/i.test(navigator.userAgent) ? 'phone' : 'computer';
+
+let viaApi = true; // set to false once /api/hit is found missing
+async function send(ev, src) {
   const id = visitorId();
-  if (!id) return Promise.resolve(null);
-  return fetch(API + 'hit', {
-    method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true,
-    body: JSON.stringify({ id, ev, ...extra }),
-  }).then(r => (r.ok ? r.json() : null)).catch(() => null);
-};
+  if (!id) return null;
+  const tz = zone();
+  if (viaApi) {
+    try {
+      const r = await fetch('/api/hit', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ id, ev, src, tz }) });
+      // A JSON answer means the function ran (even if the store failed).
+      if ((r.headers.get('content-type') || '').includes('json')) { const j = await r.json(); return j.ok ? j.players : null; }
+    } catch { return null; }
+    viaApi = false; // a page or a 404/405 came back: no Functions on this host
+  }
+  try {
+    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/nt_hit', {
+      method: 'POST', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, keepalive: true,
+      body: JSON.stringify({ p_id: id, p_ev: ev, p_src: src ?? null, p_tz: tz, p_device: device() }),
+    });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
 
 function show(n) {
   const el = document.getElementById('played');
@@ -62,11 +80,11 @@ function show(n) {
 
 export function startVisit() {
   if (/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname) && !/[?&]count=1/.test(location.search)) return;
-  send('open', { src: sourceOf() }).then(r => r && show(r.players));
+  const opened = send('open', sourceOf()).then(show);
   let played = false;
   addEventListener('namma:play', () => {
     if (played) return; played = true;
-    send('play').then(r => r && show(r.players));
+    opened.then(() => send('play')).then(show);
   });
 }
 

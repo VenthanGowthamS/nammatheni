@@ -20,21 +20,13 @@ Any static host works. Point it at the top folder of this repository, with no bu
 
 The first page shows how many people have played, at the top right. A private page at `/stats` shows visitors by country, by place, by the link they came from, by day and by device.
 
-How it counts: the first time someone opens the game, `js/visit.js` makes a random id (like the Pannaipuram app) and keeps it in that browser. It sends the id and the link they came from to `/api/hit`; when they start their first ride it sends "play". Cloudflare adds a rough place (country, state, city) from the connection. No name, contact, IP address or exact location is kept. The tables are in `migrations/0001_visitors.sql`; the counter code is in `functions/`.
+How it counts: the first time someone opens the game, `js/visit.js` makes a random id (like the Pannaipuram app) and keeps it in that browser. It sends the id and the link they came from; when they start their first ride it sends "play". The counts are kept in three `nt_` tables in the Pannaipuram Supabase project (`supabase/nammatheni_visitors.sql`), reached only through `nt_` functions. No name, contact, IP address or exact location is kept.
+
+Place: on Cloudflare Pages, `functions/api/hit.js` adds the country, state and city Cloudflare sees for the connection. On a host without Pages Functions (another host, or a drag-and-drop upload), the page saves straight to Supabase with only the browser's time zone, so the count still works but places are rougher.
 
 To tell groups apart, share links with a tag, for example `https://nammatheni.pages.dev/?src=theni-friends`. Without a tag the page uses the site that sent them, or "direct" (WhatsApp usually sends nothing).
 
-This needs Cloudflare Pages Functions, so it works only on Cloudflare Pages, deployed from Git or with `npx wrangler pages deploy . --project-name nammatheni` (not by drag and drop). On any other host the count simply does not show.
-
-One-time setup on Cloudflare:
-
-1. Create a D1 database named `nammatheni-visitors` (Storage and Databases, D1).
-2. In its Console, run the contents of `migrations/0001_visitors.sql`.
-3. In the Pages project `nammatheni`: Settings, Bindings, add a D1 database binding named `DB` pointing at it (for Production and Preview).
-4. In Settings, Variables and Secrets, add a secret named `STATS_KEY` with a long passphrase. You type it once on `/stats`.
-5. Deploy again.
-
-On `/stats`, press "Leave this device out" on each of your own phones and computers, so your own plays are not counted.
+The first time you open `/stats`, choose a stats key; after that only that key opens it. On `/stats`, press "Leave this device out" on each of your own phones and computers, so your own plays are not counted.
 
 ## Keys
 

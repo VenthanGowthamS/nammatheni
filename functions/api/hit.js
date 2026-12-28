@@ -1,49 +1,26 @@
-// POST /api/hit  { id, src, ev: "open" | "play" }
-// Called by js/visit.js when the game page opens and when a ride starts.
-// Answers { players } so the page can show the count straight away.
-import { json, validId, cleanSource, deviceOf, dayIST, placeOf, players } from '../_lib/shared.js';
+// POST /api/hit  { id, ev: "open" | "play", src, tz }
+// Called by js/visit.js. Adds the rough place Cloudflare knows for the
+// connection (country, state, city) and saves it in Supabase.
+// Answers { ok, players } so the first page can show the count.
+import { json, deviceOf, placeOf, rpc } from '../_lib/shared.js';
 
 export async function onRequestPost({ request, env }) {
-  const db = env.DB;
-  if (!db) return json({ ok: false, error: 'not set up' }, 503);
-
-  let body;
-  try { body = await request.json(); } catch { return json({ ok: false, error: 'bad body' }, 400); }
-  const { id } = body || {};
-  if (!validId(id)) return json({ ok: false, error: 'bad id' }, 400);
-  const ev = body.ev === 'play' ? 'play' : 'open';
-  const now = Date.now();
-
+  let b;
+  try { b = await request.json(); } catch { return json({ ok: false, error: 'bad body' }, 400); }
+  if (!b || typeof b.id !== 'string' || !/^[A-Za-z0-9_-]{8,64}$/.test(b.id)) return json({ ok: false, error: 'bad id' }, 400);
+  const args = {
+    p_id: b.id,
+    p_ev: b.ev === 'play' ? 'play' : 'open',
+    p_src: typeof b.src === 'string' ? b.src.slice(0, 80) : null,
+    p_tz: typeof b.tz === 'string' ? b.tz.slice(0, 60) : null,
+    p_device: deviceOf(request.headers.get('user-agent')),
+    ...placeOf(request),
+  };
   try {
-    if (ev === 'open') {
-      const { country, region, city } = placeOf(request);
-      const fresh = await db.prepare(
-        `INSERT OR IGNORE INTO visitors (id, first_seen, last_seen, visits, country, region, city, source, device)
-         VALUES (?1, ?2, ?2, 1, ?3, ?4, ?5, ?6, ?7) RETURNING id`
-      ).bind(id, now, country, region, city, cleanSource(body.src), deviceOf(request.headers.get('user-agent'))).first();
-
-      const steps = [
-        db.prepare(
-          `INSERT INTO visit_days (id, day, opens) VALUES (?1, ?2, 1)
-           ON CONFLICT (id, day) DO UPDATE SET opens = opens + 1`
-        ).bind(id, dayIST(now)),
-      ];
-      if (fresh) {
-        steps.push(db.prepare("UPDATE totals SET n = n + 1 WHERE k = 'visitors'"));
-      } else {
-        steps.push(db.prepare('UPDATE visitors SET last_seen = ?2, visits = visits + 1 WHERE id = ?1').bind(id, now));
-      }
-      await db.batch(steps);
-    } else {
-      // First ride ever for this browser: count one more player.
-      const flipped = await db.prepare(
-        'UPDATE visitors SET played = 1, played_at = ?2, last_seen = ?2 WHERE id = ?1 AND played = 0 RETURNING mine'
-      ).bind(id, now).first();
-      if (flipped && !flipped.mine) await db.prepare("UPDATE totals SET n = n + 1 WHERE k = 'players'").run();
-    }
-    return json({ ok: true, players: await players(db) });
-  } catch (err) {
-    console.error('hit failed', err && err.message);
-    return json({ ok: false, error: 'failed' }, 500);
+    const r = await rpc(env, 'nt_hit', args);
+    if (!r.ok) return json({ ok: false, error: 'store failed' }, 502);
+    return json({ ok: true, players: await r.json() });
+  } catch {
+    return json({ ok: false, error: 'store failed' }, 502);
   }
 }

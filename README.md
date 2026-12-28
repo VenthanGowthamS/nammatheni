@@ -16,17 +16,11 @@ Then open http://localhost:8000. Opening `index.html` by double-click does not w
 
 Any static host works. Point it at the top folder of this repository, with no build command. On GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`.
 
-## Player count and visitor stats
+## Player count
 
-The first page shows how many people have played, at the top right. A private page at `/stats` shows visitors by country, by place, by the link they came from, by day and by device.
+The first page shows how many people have played, at the top right. The first time someone opens the game, `js/visit.js` makes a random id and keeps it in that browser; when they start their first ride it sends "play". The count is kept in one table, `nt_visitors`, in the Pannaipuram Supabase project (`supabase/nammatheni_visitors.sql`). No name, contact, place, link or IP address is kept.
 
-How it counts: the first time someone opens the game, `js/visit.js` makes a random id (like the Pannaipuram app) and keeps it in that browser. It sends the id and the link they came from; when they start their first ride it sends "play". The counts are kept in three `nt_` tables in the Pannaipuram Supabase project (`supabase/nammatheni_visitors.sql`), reached only through `nt_` functions. No name, contact, IP address or exact location is kept.
-
-Place: on Cloudflare Pages, `functions/api/hit.js` adds the country, state and city Cloudflare sees for the connection. On a host without Pages Functions (another host, or a drag-and-drop upload), the page saves straight to Supabase with only the browser's time zone, so the count still works but places are rougher.
-
-To tell groups apart, share links with a tag, for example `https://nammatheni.pages.dev/?src=theni-friends`. Without a tag the page uses the site that sent them, or "direct" (WhatsApp usually sends nothing).
-
-The first time you open `/stats`, choose a stats key; after that only that key opens it. On `/stats`, press "Leave this device out" on each of your own phones and computers, so your own plays are not counted.
+On Cloudflare Pages it goes through `functions/api/hit.js`. On any other host, or if that fails, the page saves straight to Supabase.
 
 ## Keys
 

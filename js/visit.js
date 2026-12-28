@@ -1,91 +1,68 @@
-// Anonymous visitor count, the same idea as the Pannaipuram app:
-// each browser gets a random id the first time, kept in localStorage.
-// On open we send the id and the link the visitor came from; on the first
-// ride we send "play". The site's /api/hit adds a rough place (country,
-// state, city) from Cloudflare. If /api/hit is not there (another host, or
-// a deploy without Functions), we save straight to Supabase with only the
-// browser's time zone as the place. No name, contact or exact location.
+// Anonymous player count: each browser gets a random id the first time, kept in localStorage.
+// "open" when the page opens, "play" on the first ride. Only the id is sent: no name, place or link.
+// The site's /api/hit saves it. If /api/hit is not there (another host, or a deploy without
+// Functions) or fails, we save straight to Supabase, and try again a little later if that fails too.
 
-const KEY = 'namma-theni:visitor-id';
+const KEY = 'namma-theni:visitor-id', PLAYED = 'namma-theni:play-sent';
 export const SUPABASE_URL = 'https://eoiaexdbnyzysolgwitw.supabase.co';
 export const SUPABASE_KEY = 'sb_publishable_Tst1x0WwRtjbneQF2a_C-g_2KmrfihS';
 
+const make = () => 'v-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
+let mem = null; // for browsers that do not let a page keep anything
 function visitorId() {
   try {
     let id = localStorage.getItem(KEY);
     if (!id) {
-      id = 'v-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
-      localStorage.setItem(KEY, id);
+      localStorage.setItem(KEY, mem ||= make());
       // Two tabs opened at once can both make an id: keep whichever was saved.
-      id = localStorage.getItem(KEY) || id;
+      id = localStorage.getItem(KEY) || mem;
     }
     return id;
-  } catch { return null; }
+  } catch { return mem ||= make(); }
 }
 
-// Where the visitor came from. A link like ?src=theni-friends wins; then the
-// site that sent them; then "direct" (WhatsApp often sends no referrer, so a
-// ?src= tag on the shared link is the reliable way to tell groups apart).
-const NAMES = [
-  [/(^|\.)(wa\.me|whatsapp\.com)$/, 'whatsapp'], [/(^|\.)(facebook\.com|fb\.com|fb\.me)$/, 'facebook'],
-  [/(^|\.)instagram\.com$/, 'instagram'], [/(^|\.)(t\.co|twitter\.com|x\.com)$/, 'x'],
-  [/(^|\.)(youtube\.com|youtu\.be)$/, 'youtube'], [/(^|\.)(linkedin\.com|lnkd\.in)$/, 'linkedin'],
-  [/(^|\.)(t\.me|telegram\.org)$/, 'telegram'], [/(^|\.)google\.[a-z.]+$/, 'google'], [/(^|\.)bing\.com$/, 'bing'],
-  [/(^|\.)reddit\.com$/, 'reddit'], [/(^|\.)github\.com$/, 'github'],
-];
-export function sourceOf(search = location.search, referrer = document.referrer, here = location.hostname) {
-  const p = new URLSearchParams(search);
-  const tag = p.get('src') || p.get('ref') || p.get('utm_source');
-  if (tag) return tag;
-  if (referrer && /^android-app:\/\/com\.whatsapp/.test(referrer)) return 'whatsapp';
-  try {
-    const host = new URL(referrer).hostname.replace(/^www\./, '');
-    if (host && host !== here) { const hit = NAMES.find(([re]) => re.test(host)); return hit ? hit[1] : host; }
-  } catch { /* no referrer */ }
-  return 'direct';
-}
-
-const zone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || null; } catch { return null; } };
-const device = () => /iPad|Tablet|Android(?!.*Mobile)/i.test(navigator.userAgent) ? 'tablet' : /Mobi|iPhone|Android/i.test(navigator.userAgent) ? 'phone' : 'computer';
-
+const post = (url, body, headers = {}) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, keepalive: true, body: JSON.stringify(body) });
 let viaApi = true; // set to false once /api/hit is found missing
-async function send(ev, src) {
-  const id = visitorId();
-  if (!id) return null;
-  const tz = zone();
+// the number of players, or null when it could not be saved
+async function once(id, ev) {
   if (viaApi) {
     try {
-      const r = await fetch('/api/hit', { method: 'POST', headers: { 'content-type': 'application/json' }, keepalive: true, body: JSON.stringify({ id, ev, src, tz }) });
-      // A JSON answer means the function ran (even if the store failed).
-      if ((r.headers.get('content-type') || '').includes('json')) { const j = await r.json(); return j.ok ? j.players : null; }
-    } catch { return null; }
-    viaApi = false; // a page or a 404/405 came back: no Functions on this host
+      const r = await post('/api/hit', { id, ev });
+      if ((r.headers.get('content-type') || '').includes('json')) { const j = await r.json(); if (j.ok) return j.players; }
+      else viaApi = false; // a page or a 404/405 came back: no Functions on this host
+    } catch { /* try the other way */ }
   }
   try {
-    const r = await fetch(SUPABASE_URL + '/rest/v1/rpc/nt_hit', {
-      method: 'POST', headers: { apikey: SUPABASE_KEY, 'content-type': 'application/json' }, keepalive: true,
-      body: JSON.stringify({ p_id: id, p_ev: ev, p_src: src ?? null, p_tz: tz, p_device: device() }),
-    });
+    const r = await post(SUPABASE_URL + '/rest/v1/rpc/nt_hit', { p_id: id, p_ev: ev }, { apikey: SUPABASE_KEY });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
+async function send(ev) {
+  const id = visitorId();
+  for (const wait of [0, 4000, 15000, 60000]) { if (wait) await new Promise(r => setTimeout(r, wait)); const n = await once(id, ev); if (n !== null) return n; }
+  return null;
+}
 
+let most = 0; // answers can come back out of order
 function show(n) {
   const el = document.getElementById('played');
-  if (!el || !(n > 0)) return;
+  if (!el || !(n > most)) return;
+  most = n;
   el.querySelector('b').textContent = n.toLocaleString('en-IN');
+  el.querySelector('span').textContent = n === 1 ? 'person has played' : 'people have played';
   el.hidden = false;
   document.body.classList.add('counted');
 }
 
+const kept = v => { try { return v ? localStorage.setItem(PLAYED, v) : localStorage.getItem(PLAYED); } catch { return null; } };
+const play = () => { kept('waiting'); return send('play').then(n => { if (n !== null) kept('yes'); show(n); }); };
+
 export function startVisit() {
   if (/^(localhost|127\.|0\.0\.0\.0)/.test(location.hostname) && !/[?&]count=1/.test(location.search)) return;
-  const opened = send('open', sourceOf()).then(show);
   let played = false;
-  addEventListener('namma:play', () => {
-    if (played) return; played = true;
-    opened.then(() => send('play')).then(show);
-  });
+  if (kept() === 'waiting') { played = true; play(); } // a ride last time that never got saved
+  else send('open').then(show);
+  addEventListener('namma:play', () => { if (!played) { played = true; play(); } }); // straight away: people may leave soon
 }
 
 startVisit();

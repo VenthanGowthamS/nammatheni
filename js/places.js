@@ -11,6 +11,7 @@ import { gopuram } from './landmarks.js';
 import { planNadar, raiseNadar } from './school.js';
 import { planKovil, raiseKovil } from './kovil.js';
 import { planShops } from './town.js';
+import { planKulfi } from './kulfi.js';
 import { planDepot, raiseDepot, planGround, raiseGround, raiseHostel } from './grounds.js';
 
 const mirror = (la, lo, W) => W.xy(la, lo);
@@ -48,7 +49,7 @@ export function plan(W) {
     const by = (x, z, q) => ({ x, z, y: W.base(x, z), road: q });
     P('samadharma', 'Samadharmapuram', 'சமதர்மபுரம்', 'Colourful homes packed close along Keerthi Street, beside Old GH Road.', by(637, -727, [631, -726]), 30);
     P('odai', 'Post Office Odai Street', 'போஸ்ட் ஆபீஸ் ஓடை தெரு', 'The street of homes from VPSA Mill Road to Old GH Road. Malligai Mahal is near the far end.', by(500, -780, [499, -781]), 24);
-    planShops(W); planDepot(W, P); W.clear.push([17, 21, 17]); // keeps the view of the entrance open
+    planKulfi(W); planShops(W); planDepot(W, P); W.clear.push([17, 21, 17]); // keeps the view of the entrance open
   }
   if (W.id === 'veerapandi') {
     const x = -203, z = 20, rv = W.river(x, -72), y = Math.max(rv.y + 3, W.base(x, z) - .5), bank = (() => { let q = -30; while (q > -120 && !(W.river(x, q)?.o < 0)) q -= 1; return q; })(); W.pads.push({ x, z, ux: 1, uz: 0, a: 43, b: 34, y }); W.temple2 = { x, z, y, bank, wy: rv.y };
@@ -73,7 +74,7 @@ export function plan(W) {
 
 export function raise(W) {
   const G = W.group, put = (geo, mat = W.mPlain) => { if (geo.empty) return; const m = new THREE.Mesh(geo.done(), mat); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
-  for (const s of W.shops) if (s.at && !s.minor) { const b = s.at, f = -b.side, vx = -b.uz * f, vz = b.ux * f, q = [b.x + vx * (s.d / 2 + 2), b.z + vz * (s.d / 2 + 2)], r = W.road(...q); W.places.push({ key: s.key, name: s.name, ta: s.ta, text: s.text, x: b.x, z: b.z, y: r ? r.y : W.ground(...q), fx: vx, fz: vz, road: r ? [r.s.ax + r.s.dx * r.t, r.s.az + r.s.dz * r.t] : q, near: 17 }); if (s.stall) stall(W, G, q, vx, vz, r ? r.y : W.ground(...q)); }
+  for (const s of W.shops) if (s.at && !s.minor) { const b = s.at, f = -b.side, vx = -b.uz * f, vz = b.ux * f, q = [b.x + vx * (s.d / 2 + 2), b.z + vz * (s.d / 2 + 2)], r = W.road(...q); W.places.push({ key: s.key, name: s.name, ta: s.ta, text: s.text, x: b.x, z: b.z, y: r ? r.y : W.ground(...q), fx: vx, fz: vz, road: r ? [r.s.ax + r.s.dx * r.t, r.s.az + r.s.dz * r.t] : q, near: 17 }); if (s.stall) stall(W, G, q, vx, vz, r ? r.y : W.ground(...q)); s.raise?.(W, G, q, vx, vz, r ? r.y : W.ground(...q)); }
   if (W.oldbus) { busStand(W, G, put); vendors(W, G, frame(W.oldbus.x, W.oldbus.z, W.oldbus.ux, W.oldbus.uz), W.oldbus.y + .02); flushHeads(G); } // big places further out are built in a quiet moment, or before the block they stand in is needed
   areaBoard(W, G); const late = (o, r, f) => W.later.push({ x: o.x, z: o.z, r, f }); if (W.depot) late(W.depot, 125, () => raiseDepot(W, G)); if (W.play) late(W.play, 85, () => raiseGround(W, G, { SCHOOLS })); if (W.hostel) late(W.hostel, 50, () => raiseHostel(W, G)); if (W.nadar) late(W.yard0, 100, () => raiseNadar(W, G)); if (W.petha) late(W.petha, 30, () => raiseKovil(W, G));
   for (const c of W.campus) late(c, 85, () => { campus(W, G, put, c); flushHeads(c.g); });

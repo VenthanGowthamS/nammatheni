@@ -1,2 +1,4 @@
 /api/*
   X-Robots-Tag: noindex
+/img/*
+  Cache-Control: public, max-age=86400

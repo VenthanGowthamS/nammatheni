@@ -5,7 +5,7 @@ import { planJunction, raiseJunction, STATUE } from './town.js';
 import { planWild, raiseWild } from './animals.js';
 import { tourBoat } from './vehicles.js';
 import { prepHills, raiseHills, planEstates, raiseEstates, rockFace } from './hills.js';
-import { Geo, board, paint, rng, pick, col, lerp, SPH, ICO, CONE, CYL8 } from './kit.js';
+import { Geo, board, paint, rng, pick, col, lerp, clamp, SPH, ICO, CONE, CYL8 } from './kit.js';
 const BLOOM = new THREE.OctahedronGeometry(1);
 import { headGeo, headAt } from './people.js';
 import { hall as civic } from './civic.js';
@@ -70,7 +70,12 @@ export function prep(W) {
   if (id === 'munnar' || id === 'suruli') prepHills(W, { P, gate, beside });
   if (id === 'ghat') {
     const w = W.weir; P('pillaiyar', 'Anai Pillaiyar temple and falls', 'அணை பிள்ளையார்', 'A Pillaiyar temple beside the check dam on the Kottagudi river. After rain the water pours over the wall.', beside(w.x + w.dx * 26, w.z + w.dz * 26, 11), 14); W.clear.push([w.x, w.z, 30]);
-    const t = at(10.022, 77.2502), n = W.nearestNode(...t); const T = W.tunnel = []; { let a = n, p = -1; const go = (st, prev, k) => { const R = []; let a = st, p = prev; while (k-- > 0) { R.push(a); const e = W.adj[a].find(e => e.n !== p); if (!e) break; p = a; a = e.n; } return R; }; const e = W.adj[n]; const A = go(e[0].n, n, 9), B = e[1] ? go(e[1].n, n, 9) : []; for (const i of [...A.reverse(), n, ...B]) T.push([W.nx[i], W.ny[i], W.nz[i]]); }
+    const t = at(10.022, 77.2502), n = W.nearestNode(...t); const T = W.tunnel = []; { let a = n, p = -1; const go = (st, prev, k) => { const R = []; let a = st, p = prev; while (k-- > 0) { R.push(a); const e = W.adj[a].find(e => e.n !== p); if (!e) break; p = a; a = e.n; } return R; }; const e = W.adj[n]; const A = go(e[0].n, n, 14), B = e[1] ? go(e[1].n, n, 14) : []; for (const i of [...A.slice(0, 9).reverse(), n, ...B.slice(0, 9)]) T.push([W.nx[i], W.ny[i], W.nz[i]]);
+      // the road through the tunnel and a little beyond each mouth, for the camera: s metres along it, d metres to the side
+      const L = [...A.slice().reverse(), n, ...B].map(i => [W.nx[i], W.ny[i], W.nz[i]]), D = [0]; for (let i = 1; i < L.length; i++) D.push(D[i - 1] + Math.hypot(L[i][0] - L[i - 1][0], L[i][2] - L[i - 1][2])); const k = Math.max(0, A.length - 9); W.tubeEnds = [D[k], D[Math.min(L.length - 1, k + T.length - 1)]];
+      W.tube = (x, z) => { let b = null; for (let i = 0; i + 1 < L.length; i++) { const p = L[i], q = L[i + 1], l = D[i + 1] - D[i] || 1, ux = (q[0] - p[0]) / l, uz = (q[2] - p[2]) / l, t = clamp((x - p[0]) * ux + (z - p[2]) * uz, 0, l), X = p[0] + ux * t, Z = p[2] + uz * t, m = Math.hypot(x - X, z - Z); if (!b || m < b.m) b = { m, x: X, z: Z, y: lerp(p[1], q[1], t / l), s: D[i] + t, nx: uz, nz: -ux, d: (x - X) * uz - (z - Z) * ux }; } return b; };
+      // the ground is drawn in big pieces: level it under the tunnel, or one of them slopes across the road inside
+      const X = L.map(q => q[0]), Z = L.map(q => q[2]), x0 = Math.min(...X) - 24, x1 = Math.max(...X) + 24, z0 = Math.min(...Z) - 24, z1 = Math.max(...Z) + 24, [e0, e1] = W.tubeEnds; W.bore = (x, z, h) => { if (x < x0 || x > x1 || z < z0 || z > z1) return h; const t = W.tube(x, z); return t.s < e0 - 2 || t.s > e1 + 2 || t.m > 22 ? h : lerp(Math.min(h, t.y - .25), h, clamp((t.m - 13) / 9, 0, 1)); }; }
     W.tunnelAt = (x, z, m = 7) => { for (const q of T) if (Math.hypot(q[0] - x, q[2] - z) < m) return true; return false; };
     const on = (x, z) => { const i = W.nearestNode(x, z, 4); return { x: W.nx[i], z: W.nz[i], y: W.ny[i], road: [W.nx[i], W.nz[i]], fx: 1, fz: 0 }; }; W.clear.push([...t, 90]);
     P('tunnel', 'Ghat tunnel', 'மலை குகை', 'The map marks a short tunnel on the highway here. The game makes it longer so you can enjoy the echo. Press H.', on(...t), 0);
@@ -143,6 +148,7 @@ export function build(W, U, busMesh) {
 }
 
 function tunnel(W, put, G) {
+  const bore = W.bore; W.bore = null; // the hill over the tunnel follows the ground as it was
   const T = W.tunnel, B = new Geo, I = new Geo, N = T.map((p, i) => { const a = T[Math.max(0, i - 1)], b = T[Math.min(T.length - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[2] - a[2]); return [(b[2] - a[2]) / l, -(b[0] - a[0]) / l]; });
   const arch = []; for (let i = 0; i <= 12; i++) { const a = i / 12 * Math.PI; arch.push([Math.cos(a) * 6.4, 2.6 + Math.sin(a) * 4.6]); } arch.unshift([6.4, -.6]); arch.push([-6.4, -.6]);
   const at = (i, s, y) => [T[i][0] + N[i][0] * s, T[i][1] + y, T[i][2] + N[i][1] * s], S = []; for (let s = -26; s <= 26; s += 4) S.push(s);
@@ -165,6 +171,7 @@ function tunnel(W, put, G) {
   }
   put(B, 0, 0, 0); put(I, 0, 0, 0, 0, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide })).castShadow = false;
   const lamp = new Geo; for (let i = 0; i < T.length; i++) { const p = at(i, 0, 6.9); lamp.box(p[0], p[1], p[2], .5, .15, 1.6, '#ffe6b0', N[i][0], N[i][1]); } put(lamp, 0, 0, 0, 0, new THREE.MeshBasicMaterial({ color: '#ffe6b0' })).castShadow = false;
+  W.bore = bore;
 }
 
 

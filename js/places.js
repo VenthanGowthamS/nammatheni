@@ -1,4 +1,5 @@
 // Places to explore on foot. plan() reserves the ground, raise() builds it.
+import { areaBoard } from './homes.js';
 import { vendors } from './vendors.js';
 import * as THREE from 'three';
 import { planTemples, raiseTemples } from './veera.js';
@@ -43,6 +44,10 @@ export function plan(W) {
       { en: 'MUMMY DADDY', ta: 'மம்மி டாடி', road: /NH85/, x: -83, z: 8, w: 13, d: 12, floors: 3, style: { bg: '#e23d8a', fg: '#fff', edge: '#fff' }, key: 'mummydaddy', name: 'Mummy Daddy', text: 'On Cumbum Road, next to the Old Bus Stand.' },
       { en: 'SRI VINAYAGA ACHAGAM', ta: 'ஸ்ரீ விநாயகா அச்சகம்', road: /Subban/, x: -123, z: 126, w: 10, d: 9, floors: 2, style: { bg: '#7a0f1c', fg: '#ffe27a', edge: '#ffc21a' }, key: 'achagam', kind: 'book', name: 'Sri Vinayaga Achagam', text: 'The Costly Cards. Wedding cards and offset printing, on Subban Street near the mosque.' },
       { en: 'V.V.G STORES', ta: 'வி.வி.ஜி. ஸ்டோர்ஸ்', road: /NH85/, x: -131.6, z: 17.7, w: 15, d: 12, floors: 3, style: { bg: '#ffd21f', fg: '#b01020', edge: '#b01020' }, key: 'vvg', name: 'V.V.G Stores', text: 'The big household store on Cumbum Road, just past the Nehru statue.' });
+    W.shops.push({ late: 1, en: 'SREE MALLIGAI MAHAL A/C', ta: 'ஸ்ரீ மல்லிகை மஹால்', road: /Post Office Odai/, x: 574, z: -773, w: 17, d: 14, floors: 3, style: { bg: '#f1e6d0', fg: '#a06a12', edge: '#c9973a' }, grand: 'lodge', blade: ['மஹால்', 'WEDDINGS'], hue: '#f3ead8', key: 'malligai', name: 'Malligai Mahal', text: 'The wedding hall on Post Office Odai Street, just off Old GH Road.' });
+    const by = (x, z, q) => ({ x, z, y: W.base(x, z), road: q });
+    P('samadharma', 'Samadharmapuram', 'சமதர்மபுரம்', 'Colourful homes packed close along Keerthi Street, beside Old GH Road.', by(637, -727, [631, -726]), 30);
+    P('odai', 'Post Office Odai Street', 'போஸ்ட் ஆபீஸ் ஓடை தெரு', 'The street of homes from VPSA Mill Road to Old GH Road. Malligai Mahal is near the far end.', by(500, -780, [499, -781]), 24);
     planShops(W); planDepot(W, P); W.clear.push([17, 21, 17]); // keeps the view of the entrance open
   }
   if (W.id === 'veerapandi') {
@@ -70,7 +75,7 @@ export function raise(W) {
   const G = W.group, put = (geo, mat = W.mPlain) => { if (geo.empty) return; const m = new THREE.Mesh(geo.done(), mat); m.castShadow = m.receiveShadow = true; G.add(m); return m; };
   for (const s of W.shops) if (s.at && !s.minor) { const b = s.at, f = -b.side, vx = -b.uz * f, vz = b.ux * f, q = [b.x + vx * (s.d / 2 + 2), b.z + vz * (s.d / 2 + 2)], r = W.road(...q); W.places.push({ key: s.key, name: s.name, ta: s.ta, text: s.text, x: b.x, z: b.z, y: r ? r.y : W.ground(...q), fx: vx, fz: vz, road: r ? [r.s.ax + r.s.dx * r.t, r.s.az + r.s.dz * r.t] : q, near: 17 }); if (s.stall) stall(W, G, q, vx, vz, r ? r.y : W.ground(...q)); }
   if (W.oldbus) { busStand(W, G, put); vendors(W, G, frame(W.oldbus.x, W.oldbus.z, W.oldbus.ux, W.oldbus.uz), W.oldbus.y + .02); flushHeads(G); } // big places further out are built in a quiet moment, or before the block they stand in is needed
-  const late = (o, r, f) => W.later.push({ x: o.x, z: o.z, r, f }); if (W.depot) late(W.depot, 125, () => raiseDepot(W, G)); if (W.play) late(W.play, 85, () => raiseGround(W, G, { SCHOOLS })); if (W.hostel) late(W.hostel, 50, () => raiseHostel(W, G)); if (W.nadar) late(W.yard0, 100, () => raiseNadar(W, G)); if (W.petha) late(W.petha, 30, () => raiseKovil(W, G));
+  areaBoard(W, G); const late = (o, r, f) => W.later.push({ x: o.x, z: o.z, r, f }); if (W.depot) late(W.depot, 125, () => raiseDepot(W, G)); if (W.play) late(W.play, 85, () => raiseGround(W, G, { SCHOOLS })); if (W.hostel) late(W.hostel, 50, () => raiseHostel(W, G)); if (W.nadar) late(W.yard0, 100, () => raiseNadar(W, G)); if (W.petha) late(W.petha, 30, () => raiseKovil(W, G));
   for (const c of W.campus) late(c, 85, () => { campus(W, G, put, c); flushHeads(c.g); });
   if (W.hillFolk) { const B = new Geo; W.hillFolk.forEach((h, i) => { const r = rng(i * 7 + 3); let n = 0; const y = h.y ?? W.ground(h.x, h.z); person(null, h.pick ? () => n++ ? r() : .1 : r, h.x, y, h.z, h.a, 'stand'); if (h.pick) { const s = Math.sin(h.a), c = Math.cos(h.a); B.add(new THREE.CylinderGeometry(.24, .15, .5, 9), '#b98a4a', h.x - s * .3, y + 1.12, h.z - c * .3); B.add(SPH, '#8fc24a', h.x - s * .3, y + 1.38, h.z - c * .3, 0, 0, 0, .23, .1, .23); } }); put(B); flushHeads(G); }
   if (W.rockF) rock(W, G, put);

@@ -15,7 +15,7 @@ export const ADVS = [
   ['share', 'theni', 'share', 'newbus', 'Fill up a share auto', 'ஷேர் ஆட்டோவில் ஆள் ஏற்றுங்கள்'], ['school', 'theni', 'cycle', 'school', 'Cycle to school', 'சைக்கிளில் பள்ளிக்கு']
 ];
 const SPOTS = {
-  theni: [['oldbus', 'Old Bus Stand'], ['newbus', 'New Bus Stand'], ['nehru', 'Nehru statue'], ['station', 'Railway station'], ['amin', 'Hotel Amin'], ['vvg', 'VVG Store'], ['school', 'NS Boys School'], ['nsgirls', 'NS Girls School'], ['marymatha', 'Mary Matha School'], ['collector', 'Collectorate'], ['vettri', 'Vettri Cinemas'], ['pethatchi', 'Pethatchi Vinayagar Temple'], ['meen', 'Meenakshi Temple'], ['bridge', 'River bridge']],
+  theni: [['oldbus', 'Old Bus Stand'], ['newbus', 'New Bus Stand'], ['nehru', 'Nehru statue'], ['station', 'Railway station'], ['amin', 'Hotel Amin'], ['vvg', 'VVG Store'], ['school', 'NS Boys School'], ['nsgirls', 'NS Girls School'], ['marymatha', 'Mary Matha School'], ['collector', 'Collectorate'], ['vettri', 'Vettri Cinemas'], ['pethatchi', 'Pethatchi Vinayagar Temple'], ['meen', 'Meenakshi Temple'], ['bridge', 'River bridge'], ['samadharma', 'Samadharmapuram'], ['odai', 'Post Office Odai Street']],
   ghat: [['pillaiyar', 'Anai Pillaiyar'], ['bends', 'Hairpin bends'], ['fallsv', 'Roadside waterfall'], ['tunnel', 'Tunnel'], ['elam', 'Cardamom estate'], ['teaest', 'Tea estate'], ['mettu', 'Bodimettu'], ['bodi', 'Bodi']],
   munnar: [['mstand', 'Munnar Bazaar'], ['csi', 'CSI Church'], ['basilica', 'Mount Carmel'], ['teamuseum', 'Tea Museum'], ['photo', 'Photo Point'], ['hydel', 'Hydel Park']],
   dam: [['spill', 'Dam sluices'], ['boats', 'Pedal boats'], ['garden', 'Dam garden'], ['lake', 'Reservoir view']],

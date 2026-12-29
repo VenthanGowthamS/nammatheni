@@ -47,11 +47,19 @@ let most = 0; // answers can come back out of order
 function show(n) {
   const el = document.getElementById('played');
   if (!el || !(n > most)) return;
-  most = n;
-  el.querySelector('b').textContent = n.toLocaleString('en-IN');
-  el.querySelector('span').textContent = n === 1 ? 'person has played' : 'people have played';
-  el.hidden = false;
+  const from = most, b = el.querySelector('b'), put = v => { b.textContent = v.toLocaleString('en-IN'); };
+  most = n; el.classList.toggle('big', n > 999);
+  document.getElementById('pwho').textContent = n === 1 ? 'person has played' : 'people have played';
+  if (kept() === 'yes') document.getElementById('pnext').innerHTML = 'You are one of them! <i lang="ta">நீங்களும்!</i>';
+  // on phones the board sits right under the title, however many lines that takes
+  const name = document.querySelector('.name'), low = () => { const s = name.querySelector('.sub'), e = s.offsetHeight && getComputedStyle(s).visibility !== 'hidden' ? s : name.querySelector('h1'); el.style.setProperty('--nb', name.offsetTop + e.offsetTop + e.offsetHeight + 'px'); };
   document.body.classList.add('counted');
+  if (el.hidden) { low(); if (window.ResizeObserver) new ResizeObserver(low).observe(name); }
+  el.hidden = false;
+  // roll the number up to where it is now
+  const t0 = performance.now(), ms = matchMedia('(prefers-reduced-motion:reduce)').matches ? 0 : 1300;
+  const roll = t => { if (most !== n) return; const k = ms ? Math.min(1, Math.max(0, t - t0) / ms) : 1; put(Math.round(from + (n - from) * (1 - (1 - k) ** 3))); if (k < 1) requestAnimationFrame(roll); else el.classList.add('rolled'); };
+  put(ms ? from : n); requestAnimationFrame(roll);
 }
 
 const kept = v => { try { return v ? localStorage.setItem(PLAYED, v) : localStorage.getItem(PLAYED); } catch { return null; } };

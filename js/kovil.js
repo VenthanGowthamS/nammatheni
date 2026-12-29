@@ -3,16 +3,16 @@
 import * as THREE from 'three';
 import { Geo, rng, pick, SPH, CONE, CYL8 } from './kit.js';
 import { frame, person, flushHeads } from './places.js';
-import { kitOf } from './grounds.js';
+import { kitOf, tree } from './grounds.js';
 import { gopuram } from './landmarks.js';
 
 export function planKovil(W, P) {
   const r = W.road(150, -541); if (!r) return; const s = r.s, l = Math.hypot(s.dx, s.dz); let nx = -s.dz / l, nz = s.dx / l; if (nx > 0) { nx = -nx; nz = -nz; } // away from the road, to the west
   const cx = s.ax + s.dx * r.t, cz = s.az + s.dz * r.t, o = s.w.hw + 2.2, x = cx + nx * o, z = cz + nz * o; W.petha = { x: x + nx * 7, z: z + nz * 7, fx: x, fz: z, ux: nz, uz: -nx, y: r.y };
-  W.clear.push([x + nx * 7, z + nz * 7, 13]); P('pethatchi', 'Pethatchi Vinayagar Temple', 'பெத்தாட்சி விநாயகர் கோவில்', 'The cream stone temple beside the railway gate on Periyakulam Road. Press E and walk in to see Vinayagar.', { x: W.petha.x, z: W.petha.z, y: r.y, road: [cx, cz] }, 15);
+  { const q = (s, t, r) => W.clear.push([x + nz * s + nx * t, z - nx * s + nz * t, r]); q(0, 7, 13); q(-19, 7, 11); q(17, 7, 9); q(-32, 6, 7); q(46, 5, 9); } /* free on both sides, so it is seen from far along the road */ P('pethatchi', 'Pethatchi Vinayagar Temple', 'பெத்தாட்சி விநாயகர் கோவில்', 'The cream stone temple beside the railway gate on Periyakulam Road. Press E and walk in to see Vinayagar.', { x: W.petha.x, z: W.petha.z, y: r.y, road: [cx, cz] }, 15);
 }
 
-const CR = '#ead6a4', C2 = '#d9c085', C3 = '#f5e7c0';
+const CR = '#eccf8e', C2 = '#d9b668', C3 = '#f7e4b0';
 // a cream stone tower: square storeys with small shrines on the corners, a ribbed dome and a brass pot
 function vimanam(B, put, w, h, seed = 1) {
   const r = rng(seed), n = h > 5 ? 3 : 2, box = (s, t, y, a, b, c, k) => put(s, t, y, a, b, c, k); let y = 0; const th = h * .56 / n;
@@ -48,7 +48,7 @@ export function raiseKovil(W, G0) {
   // shrine rooms behind, lamps burning; the towers stand over them
   for (const [s0, w, h] of [[-3.6, 4.4, 3.7], [-8, 3.4, 3.7], [4.7, 3.8, 3.3]]) { const t0 = 7.6, d = 4.6; for (const e of [1, -1]) { K.box(s0 + e * (w / 2 - .15), t0 + d / 2, Y, .3, h, d, CR); K.wall(s0 + e * (w / 2 - .15), t0 + d / 2, .3, d, Y - 1, Y + h); K.box(s0 + e * (w / 4 + .3), t0, Y, w / 2 - .6, h, .3, CR); K.wall(s0 + e * (w / 4 + .3), t0, w / 2 - .6, .3, Y - 1, Y + h); K.box(s0 + e * .72, t0 - .18, Y, .18, 2.4, .14, '#c9952a'); } K.box(s0, t0, Y + 2.35, 1.6, h - 2.35, .3, CR); K.box(s0, t0 - .18, Y + 2.35, 1.7, .2, .14, '#c9952a'); K.box(s0, t0 + d, Y, w, h, .3, '#f2ede2'); K.wall(s0, t0 + d, w, .3, Y - 1, Y + h); K.box(s0, t0 + d / 2, Y + h, w + .4, .3, d + .4, C3); K.wall(s0, t0 + 2.2, w - .6, .5, Y - 1, Y + 1); for (const e of [1, -1]) { const p = F.at(s0 + e * .95, t0 + 1.4); B.add(CYL8, '#c9952a', p[0], Y + .55, p[1], 0, 0, 0, .05, 1.1, .05); B.add(CYL8, '#c9952a', p[0], Y + 1.1, p[1], 0, 0, 0, .17, .05, .17); B.add(CONE, '#ffb347', p[0], Y + 1.24, p[1], 0, 0, 0, .05, .16, .05); } }
   pillaiyar(lit(F, B, -3.6, 10.4, Y), 1.05); pillaiyar(lit(F, B, 4.7, 10.6, Y), .62); { const q = lit(F, B, -8, 10.4, Y); q(0, 0, 0, 1.3, .5, 1.1, '#3a3a3e'); q.g(CYL8, '#2b2b30', 0, 0, .68, .55, .36, .55); q.g(CYL8, '#26262b', 0, 0, 1.15, .24, .7, .24); q.g(SPH, '#26262b', 0, 0, 1.5, .24, .24, .24); q(0, -.25, 1.3, .3, .03, .03, '#fff'); for (let i = 0; i < 12; i++) q.g(SPH, i % 2 ? '#ffc21a' : '#fff', Math.cos(i / 12 * 6.28) * .3, Math.sin(i / 12 * 6.28) * .3, .95, .07, .07, .07); }
-  const roof = (s, h) => lit(F, B, s, 9.9, Y + h + .3); vimanam(B, roof(-3.6, 3.7), 4.3, 7.6, 3); vimanam(B, roof(-8.1, 3.7), 3.9, 7.1, 5); vimanam(B, roof(4.7, 3.3), 3.4, 4.9, 9);
+  const roof = (s, h) => lit(F, B, s, 9.9, Y + h + .3); vimanam(B, roof(-3.6, 3.7), 5, 11.2, 3); vimanam(B, roof(-8.3, 3.7), 4, 8.8, 5); vimanam(B, roof(4.7, 3.3), 4, 8, 9); vimanam(B, lit(F, B, 9, 11, Y + 2.5), 2.5, 4.6, 12); K.box(9, 11, Y, 2.7, 2.5, 2.7, CR);
   // the arched niche above the middle gate, with Pillaiyar in cream stone
   { const q = lit(F, B, -2.9, 1.5, Y + 4.1); q(0, 0, 0, 2.7, .3, .8, C2); for (const e of [1, -1]) { q(e * 1.1, 0, .3, .32, 1.35, .6, C3); q.g(SPH, C2, e * 1.1, -.1, 1.7, .22, .2, .3); } for (let i = 0; i <= 14; i++) { const a = i / 14 * Math.PI; q.g(SPH, i % 2 ? C3 : C2, Math.cos(a) * 1.12, 0, 1.62 + Math.sin(a) * 1.05, .22, .22, .34); } q(0, .22, .3, 1.9, 1.9, .1, '#c7a868'); q.g(SPH, C3, 0, 0, .8, .42, .45, .26); q.g(SPH, C3, 0, 0, 1.45, .27, .27, .22); for (const e of [1, -1]) { q.g(SPH, C3, e * .32, 0, 1.47, .17, .2, .05); q.g(SPH, C3, e * .4, -.1, .58, .26, .13, .22); } for (let i = 0; i < 5; i++) q.g(SPH, C3, i * .04, -.24, 1.35 - i * .11, .08, .08, .08); q.g(CONE, '#e0a83a', 0, 0, 1.85, .14, .3, .14); q.g(CONE, C2, 0, 0, 2.95, .1, .4, .1); }
   // name boards, notices and a bell
@@ -57,6 +57,14 @@ export function raiseKovil(W, G0) {
   // flower seller, people praying, slippers left at the gate
   { const p = F.at(1.5, -.75); K.box(1.5, -.9, y, 1.5, .5, .8, '#8a5a34'); for (let i = 0; i < 26; i++) { const q = F.at(.95 + r() * 1.1, -1.15 + r() * .5); B.add(SPH, pick(r, ['#ffc21a', '#fff', '#e0402a', '#f58a3a', '#e06aa6']), q[0], y + .55, q[1], 0, 0, 0, .09, .07, .09); } person(B, r, ...[F.at(1.5, -.25)].flatMap(q => [q[0], y, q[1]]), face, 'sit'); }
   for (const [s, t, a, k] of [[-3.1, 5.9, 1, 'stand'], [-4.4, 5.6, 1, 'stand'], [4.9, 5.4, 1, 'stand'], [-6.6, 3.4, 0, 'sit'], [-2.6, 2, 1, 'stand'], [6.8, 3.2, 0, 'sit']]) { const p = F.at(s, t); person(B, r, p[0], Y, p[1], face + (a ? Math.PI : 0), k); } for (let i = 0; i < 9; i++) K.box(-4.6 - r() * 1.6, -.35 - r() * .7, y + .01, .1, .04, .24, pick(r, ['#5a3a26', '#1c1c22', '#8a2a1a']));
+  // stalls under a blue sheet beside the wall: coconuts, garlands and lamps for the puja; neem trees on the open ground
+  { const q = (s, t, h) => { const p = F.at(s, t); return [p[0], h, p[1]]; }, bl = '#2f6fd0', a0 = 11.4, a1 = 19.6; K.box(15.5, 3, y - .3, 8.6, .36, 5, '#b8ad98'); K.wall(15.5, 3.6, 7.6, 2.6, y - 1, y + 2.6);
+    for (const [up, k] of [[1, bl], [-1, '#265bb0']]) B.quad(q(a0, -.5, y + 2.55 - (up < 0) * .02), q(a1, -.5, y + 2.55 - (up < 0) * .02), q(a1, 5.4, y + 3.35 - (up < 0) * .02), q(a0, 5.4, y + 3.35 - (up < 0) * .02), [0, up, 0], k); for (let i = 0; i < 14; i++) K.box(a0 + (i + .5) * (a1 - a0) / 14, -.5, y + 2.33, .54, .24, .03, i % 2 ? '#ffffff' : bl);
+    for (const s of [a0 + .1, 15.5, a1 - .1]) for (const [t, h] of [[-.3, 2.5], [5.2, 3.3]]) K.box(s, t, y, .09, h, .09, '#6a5a44'); K.box(15.5, 5.2, y, 8.2, 2.9, .1, '#c9b48a');
+    for (const [s, k] of [[13.4, 0], [17.6, 1]]) { K.box(s, 1, y + .06, 3.4, .78, 1.1, '#9a6236'); K.box(s, .98, y + .84, 3.5, .06, 1.2, '#7a4a26'); for (let i = 0; i < 34; i++) { const p = F.at(s - 1.5 + r() * 3, .6 + r() * .85); B.add(SPH, k ? pick(r, ['#ffb31a', '#fff', '#e0402a', '#ffd84a', '#e06aa6']) : pick(r, ['#7a5230', '#8f6338', '#5f9a3a', '#f0cf3a']), p[0], y + .98, p[1], 0, 0, 0, k ? .13 : .12, k ? .09 : .13, .12); }
+      for (let i = 0; i < 9; i++) for (let j = 0; j < 7; j++) { const p = F.at(s - 1.6 + i * .4, .1); B.add(SPH, k ? ['#ffb31a', '#ffffff', '#e0402a'][i % 3] : ['#ffd84a', '#fff'][i % 2], p[0], y + 2.3 - j * .11, p[1], 0, 0, 0, .07, .06, .07); } const p = F.at(s, 2); person(B, r, p[0], y + .06, p[1], face, 'stand'); const c0 = F.at(s + .7, -1.3); person(B, r, c0[0], y, c0[1], face + Math.PI, 'stand'); }
+    K.sign(15.5, -.56, y + 2.72, 1, ['பூஜை பொருட்கள்', 'FLOWERS · COCONUT'], { w: 4.6, h: .66, bg: '#c4201c', fg: '#fff', edge: '#ffe14a' });
+    for (const [s, t, h] of [[-14.5, 15, 1.15], [-23, 13, 1], [-19, 19, 1.2], [-31, 14, 1.1]]) { const p = F.at(s, t); tree(W, B, r, p[0], W.ground(p[0], p[1]), p[1], h); } }
   K.put(B); flushHeads(G); W.live.push((dt, p) => { G.visible = Math.hypot(p.x - c.x, p.z - c.z) < (W.lite ? 420 : 650); });
 }
 

@@ -32,12 +32,21 @@ On Cloudflare Pages it goes through `functions/api/hit.js`. On any other host, o
 | E | Get off or on. On foot, stop and drive any vehicle |
 | P / O | Pick up people / let everyone off |
 | B / R | Back to where you jumped from / back to your ride |
-| C / V / G / M | Change ride / view / area / map |
+| C / V / G / M | Change ride / view (behind, rider, drone, roadside) / area / map |
+| N / U | Change the weather / hide the controls |
 | T | Auto ride along the route |
 | F | Sit in a bus as a passenger |
 
 ## Credits
 
-Developed by [Venthan Gowtham](https://github.com/VenthanGowthamS).
+**Fan project built by [Venthan Gowtham](https://github.com/VenthanGowthamS)**
+
+Made with Claude, OpenStreetMap, Three.js and ElevenLabs.
+
+| What | Who |
+|---|---|
+| Idea, places and direction | [Venthan Gowtham](https://github.com/VenthanGowthamS) |
+| Code help | Claude, by Anthropic |
+| Bus conductor voice | [ElevenLabs](https://elevenlabs.io), voice "Suri" |
 
 Streets, rivers and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Hills: Terrain Tiles. 3D: [three.js](https://threejs.org). Most houses, the shops, the schools and the bus routes are imagined, and the landmarks are simplified.

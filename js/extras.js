@@ -42,3 +42,19 @@ export class Conductor {
   }
   stop() { try { this.src?.stop(); } catch { } this.src = null; this.free = 0; }
 }
+
+/* ---------- hitting another vehicle, the way the films do it (voice made with ElevenLabs) ---------- */
+// four shouts of "dishyum!" and one "damaal!" in audio/dishum.mp3, start and end in seconds
+const HITS = [[0, 1.06], [1.95, 2.62], [2.76, 3.8], [6.22, 7.12]], HARD = [4.6, 5.38];
+export class Dishum {
+  constructor(AC, out, noise) { this.AC = AC; this.out = out; this.noise = noise; this.buf = null; this.next = 0; this.last = -1; fetch('audio/dishum.mp3').then(r => { if (!r.ok) throw Error('no voice file'); return r.arrayBuffer(); }).then(b => AC.decodeAudioData(b)).then(b => { this.buf = b; }).catch(e => console.warn(e)); }
+  // speed in metres a second; a second hit straight after stays quiet
+  hit(speed) {
+    const A = this.AC, t = A.currentTime; if (t < this.next) return false; this.next = t + 1.3; const k = Math.min(1, .55 + speed / 28);
+    // the punch: a slap of noise and a deep drop
+    const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = .6; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(260, t + .16); g.gain.setValueAtTime(.9 * k, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random()); s.stop(t + .22);
+    const o = A.createOscillator(), h = A.createGain(); o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(42, t + .2); h.gain.setValueAtTime(.8 * k, t); h.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(h); h.connect(this.out); o.start(t); o.stop(t + .32);
+    if (this.buf) { let i; do i = Math.floor(Math.random() * HITS.length); while (i === this.last); this.last = i; const [a, b] = speed > 13 && Math.random() < .5 ? HARD : HITS[i], v = A.createBufferSource(), w = A.createGain(); v.buffer = this.buf; w.gain.value = 1.15 * k; v.connect(w); w.connect(this.out); v.start(t + .03, a, b - a); }
+    return true;
+  }
+}

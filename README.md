@@ -48,5 +48,6 @@ Made with Claude, OpenStreetMap, Three.js and ElevenLabs.
 | Idea, places and direction | [Venthan Gowtham](https://github.com/VenthanGowthamS) |
 | Code help | Claude, by Anthropic |
 | Bus conductor voice | [ElevenLabs](https://elevenlabs.io), voice "Suri" |
+| "Dishyum!" on a crash | [ElevenLabs](https://elevenlabs.io), voice "Sandy" |
 
 Streets, rivers and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Hills: Terrain Tiles. 3D: [three.js](https://threejs.org). Most houses, the shops, the schools and the bus routes are imagined, and the landmarks are simplified.

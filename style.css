@@ -112,3 +112,5 @@ body.touch #gx{width:44px;min-height:44px;font-size:26px}
 body.clean #hud,body.clean #card{display:none!important}
 .row.wx{grid-template-columns:repeat(3,1fr)}.row.wx button[aria-pressed=true]{background:var(--yel)}
 #help a{color:inherit;font-weight:700}
+#fell{text-align:center;border-top:10px solid var(--red);z-index:5}#fell [lang=ta]{color:var(--red);font-size:24px;font-weight:800;line-height:1.15}#fell h2{font-size:32px}#fell button{background:var(--red);color:#fff;font-size:20px;min-height:52px}#fell button:hover{background:#a90d26}
+body.falling #hud nav,body.falling #hud button,body.falling #guide,body.falling #bshow,body.falling #dpad,body.falling #dpad *,body.falling #pb{visibility:hidden}

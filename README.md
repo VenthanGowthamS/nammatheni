@@ -38,4 +38,6 @@ On Cloudflare Pages it goes through `functions/api/hit.js`. On any other host, o
 
 ## Credits
 
+Developed by [Venthan Gowtham](https://github.com/VenthanGowthamS).
+
 Streets, rivers and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Hills: Terrain Tiles. 3D: [three.js](https://threejs.org). Most houses, the shops, the schools and the bus routes are imagined, and the landmarks are simplified.

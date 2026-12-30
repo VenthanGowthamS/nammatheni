@@ -52,7 +52,7 @@ function show(n) {
   document.getElementById('pwho').textContent = n === 1 ? 'person has played' : 'people have played';
   if (kept() === 'yes') document.getElementById('pnext').innerHTML = 'You are one of them! <i lang="ta">நீங்களும்!</i>';
   // on phones the board sits right under the title, however many lines that takes
-  const name = document.querySelector('.name'), low = () => { const s = name.querySelector('.sub'), e = s.offsetHeight && getComputedStyle(s).visibility !== 'hidden' ? s : name.querySelector('h1'); el.style.setProperty('--nb', name.offsetTop + e.offsetTop + e.offsetHeight + 'px'); };
+  const name = document.querySelector('.name'), low = () => { const s = name.querySelector('.sub'), e = s.offsetHeight && getComputedStyle(s).visibility !== 'hidden' ? s : name.querySelector('.by'); el.style.setProperty('--nb', name.offsetTop + e.offsetTop + e.offsetHeight + 'px'); };
   document.body.classList.add('counted');
   if (el.hidden) { low(); if (window.ResizeObserver) new ResizeObserver(low).observe(name); }
   el.hidden = false;

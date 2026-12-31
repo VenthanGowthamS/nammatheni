@@ -1,0 +1,177 @@
+#!/usr/bin/env python3
+"""Regression tests for Namma Theni. Every bug that was fixed has a check here, so it cannot come back unseen.
+
+    pip install playwright && playwright install chromium
+    python3 tests/regression.py                              the files in this folder
+    python3 tests/regression.py https://nammatheni.pages.dev  the live site
+    python3 tests/regression.py --only reverse,screen         some groups
+
+Ends with 0 when all pass and 1 when any fails. The player count is never touched: those calls are answered here.
+"""
+import argparse, functools, http.server, os, pathlib, sys, threading, time, traceback, urllib.error, urllib.request
+from playwright.sync_api import sync_playwright
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+ARG = argparse.ArgumentParser(); ARG.add_argument('url', nargs='?'); ARG.add_argument('--only', default=''); ARG = ARG.parse_args()
+RESULT, GROUPS = [], []
+PHONES = {'upright': (390, 844), 'small': (375, 667), 'sideways': (844, 390)}
+
+
+def check(name, ok, seen=''):
+    RESULT.append((name, bool(ok))); print(('  ok    ' if ok else '  FAIL  ') + name + (f'   [{seen}]' if seen != '' else ''), flush=True)
+
+
+def group(f): GROUPS.append(f); return f
+
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    def log_message(self, *a): pass
+
+
+class Game:
+    """One browser window with the game open and errors collected."""
+    def __init__(self, browser, size=(390, 844), touch=True, keep=None):
+        self.c = browser.new_context(viewport={'width': size[0], 'height': size[1]}, is_mobile=touch, has_touch=touch, ignore_https_errors=True)
+        self.g = g = self.c.new_page(); g.set_default_timeout(150000); self.errors = []; self.size = size
+        g.on('pageerror', lambda e: self.errors.append(str(e)[:200])); g.route('**/api/hit', lambda r: r.fulfill(json={'ok': True, 'players': 83})); g.route('**/*supabase.co/**', lambda r: r.abort())
+        for k, v in (keep or {}).items(): g.add_init_script(f"try{{localStorage.getItem('namma-theni:{k}')??localStorage.setItem('namma-theni:{k}','{v}')}}catch{{}}")
+
+    def open(self): self.g.goto(URL, wait_until='domcontentloaded'); self.g.wait_for_selector('#start.on'); return self
+
+    def go(self, zone='theni', ride='car'):
+        self.g.evaluate(f"window.__q=__game.begin({{zone:'{zone}',ride:'{ride}'}})")
+        self.g.wait_for_function(f"__game.S.mode==='ride'&&__game.W?.id==='{zone}'&&document.querySelector('#veil').hidden"); self.g.wait_for_timeout(1200); return self
+
+    def js(self, code, arg=None): return self.g.evaluate(code, arg)
+    def wait(self, ms): self.g.wait_for_timeout(ms)
+    def close(self): self.c.close()
+
+
+SEEN = {'steer': '"wheel"', 'tip-sound': '1', 'tip-auto': '1'}  # a player who has been here before
+BUSY = "[...document.querySelectorAll('.pop')].filter(e=>!e.hidden).map(e=>e.id)"
+OVERLAP = """()=>{const q=[...document.querySelectorAll('#hud button,#wheel,#dpad,#mini,#where,#guide,#card')].filter(e=>{const c=getComputedStyle(e),r=e.getBoundingClientRect();return r.width>4&&c.visibility!='hidden'}),o=[];
+ for(let i=0;i<q.length;i++){const A=q[i].getBoundingClientRect();if(A.left<0||A.top<0||A.right>innerWidth||A.bottom>innerHeight)o.push(q[i].id+' is off the screen');for(let j=i+1;j<q.length;j++){if(q[i].contains(q[j])||q[j].contains(q[i]))continue;const B=q[j].getBoundingClientRect(),x=Math.min(A.right,B.right)-Math.max(A.left,B.left),y=Math.min(A.bottom,B.bottom)-Math.max(A.top,B.top);if(x>2&&y>2)o.push(q[i].id+' over '+q[j].id)}}return o}"""
+
+
+# ---------------------------------------------------------------- reverse, stuck, turning
+@group
+def reverse(b):
+    t = Game(b, keep=SEEN).open().go(); g = t.g
+    touch = t.c.new_cdp_session(g); send = lambda kind, pts: touch.send('Input.dispatchTouchEvent', {'type': kind, 'touchPoints': [{'x': x, 'y': y, 'id': i} for i, (x, y) in enumerate(pts)]})
+    mid = lambda q, f=.5: (lambda B: (B['x'] + B['width'] / 2, B['y'] + B['height'] * f))(g.locator(q).bounding_box())
+    for ride, mode in (('car', 'wheel'), ('car', 'arrows'), ('bike', 'wheel'), ('bcart', 'arrows')):
+        t.js(f"()=>{{__game.setAuto(false);__game.setRide('{ride}');__game.setSteer({'true' if mode == 'wheel' else 'false'})}}"); t.wait(500); t.js("__game.toRoad()"); t.wait(200)
+        go, br = mid('#pg') if mode == 'wheel' else mid('#dpad', .15), mid('#pb')
+        send('touchStart', [go]); t.wait(1500); v1 = t.js("__game.p.v"); send('touchStart', [go, br]); t.wait(3800); v2 = t.js("__game.p.v"); lit = t.js("document.querySelector('#pb').dataset.k"); send('touchEnd', []); t.wait(500)
+        check(f'{ride}, {mode}: Go moves it, and Brake / Reverse goes back even with a thumb still on Go', v1 > .25 and v2 < -.8, f'{v1:.1f} then {v2:.1f} m/s'); off = t.js("[__game.pad.go,__game.pad.br,__game.held]"); check(f'{ride}, {mode}: the button lights up Reverse, and lets go', lit == 'rev' and not any(off), [lit, off])
+    r = t.js("""()=>{const G=__game,W=G.W,p=G.p,K=G.keys,O={};let s=5;const R=()=>(s=s*16807%2147483647)/2147483647;let soft=null;for(let i=0;i<9000&&!soft;i++){const x=p.x+(R()-.5)*900,z=p.z+(R()-.5)*900,r=W.road(x,z);if(r&&(r.o<9||r.o>40))continue;let ok=true;for(let a=0;a<6.28&&ok;a+=.5)for(const d of[0,5,10,15])if(W.blocked(x+Math.cos(a)*d,W.ground(x,z)+1,z+Math.sin(a)*d))ok=false;if(ok)soft=[x,z]}
+     for(const r of['bus','car','bike','lorry','cycle']){G.setRide(r);p.x=soft[0];p.z=soft[1];p.h=1;p.v=0;p.y=W.drive(p.x,p.z).y;K.arrowdown=true;for(let i=0;i<118;i++)G.step(.034);K.arrowdown=false;O[r]=+Math.hypot(p.x-soft[0],p.z-soft[1]).toFixed(1)}return O}""")
+    check('it reverses on soft ground beside the road', min(r.values()) > 4, r)
+    r = t.js("""()=>{const G=__game,p=G.p,O=[];G.setRide('car');for(const st of[-1,1])for(const go of[1,-1]){G.toRoad();const h=p.h;for(let i=0;i<34;i++){G.pad.x=st;G.pad.go=go>0?1:0;G.hold(go<0);G.step(.034)}G.hold(false);G.pad.x=G.pad.go=0;O.push(+(p.h-h).toFixed(2))}return O}""")
+    check('it turns both ways, forward and in reverse', r[0] > .12 and r[1] < -.03 and r[2] < -.12 and r[3] > .03, r); check('no errors', not t.errors, t.errors or ''); t.close()
+
+
+ROBOT = """async([rides,secs,seed])=>{const G=__game,W=G.W,p=G.p,P=G.pad;let s=seed;const R=()=>(s=s*16807%2147483647)/2147483647,O={hits:0,freed:0,lost:0},q=W.places.filter(q=>q.road);G.setAuto(false);
+ for(const r of rides){G.setRide(r);for(let part=0;part<3;part++){G.jump(q[Math.floor(R()*q.length)]);let st=0,still=0,ax=p.x,az=p.z;for(let i=0;i<secs*10;i++){if(G.S.fall)G.upAgain();if(i%25==0)st=R()<.45?0:R()*2-1;P.go=1;P.x=st;G.step(.0334);if(!isFinite(p.x+p.y+p.z+p.h))O.lost++;
+  if(Math.hypot(p.x-ax,p.z-az)>1){ax=p.x;az=p.z;still=0}else still++;if(still>26){O.hits++;const x0=p.x,z0=p.z,d=R()<.5?-1:1;let far=0;for(let k=0;k<100;k++){P.x=d*.8;P.go=1;G.bk.s=0;G.bk.t=0;G.hold(true);G.step(.0334);far=Math.max(far,Math.hypot(p.x-x0,p.z-z0))}G.hold(false);if(far>1.5)O.freed++;still=0;ax=p.x;az=p.z}}await new Promise(r=>setTimeout(r))}}P.go=P.x=0;return O}"""
+
+
+@group
+def areas(b):
+    """A robot rides like a thumb on glass in all seven areas. Reverse must free it wherever it gets stuck."""
+    t = Game(b, (400, 240), False).open(); hits = freed = 0
+    for z in ('theni', 'ghat', 'munnar', 'veerapandi', 'suruli', 'dam', 'periyar'):
+        t.go(z, 'car'); r = t.js(ROBOT, [['car', 'bus', 'bike', 'auto'], 45, 7]); hits += r['hits']; freed += r['freed']; check(f'{z} opens and can be ridden', r['lost'] == 0, f"stuck {r['hits']}, freed {r['freed']}")
+    check('reverse frees it from at least 97 of 100 stuck places', hits > 30 and freed >= .97 * hits, f'{freed} of {hits}'); check('no errors', not t.errors, t.errors or ''); t.close()
+
+
+@group
+def stuck(b):
+    t = Game(b, keep=SEEN).open().go(); g = t.g
+    NOSE = """const G=__game,W=G.W,p=G.p,B=[...W.bchunks.values()].flat().filter(b=>b.shop),nose=(b,r,d)=>{const f=b.front,vx=-b.uz*f,vz=b.ux*f,x=b.x+vx*(b.d/2+d),z=b.z+vz*(b.d/2+d);if(W.blocked(x,W.drive(x,z).y+1,z))return false;G.setAuto(false);G.setRide(r);p.x=x;p.z=z;p.h=Math.atan2(-vx,-vz);p.v=0;p.y=W.drive(x,z).y;G.bk.n=G.bk.s=0;return true};"""
+    r = t.js("async()=>{" + NOSE + """nose(B[9],'car',1.6)||nose(B[12],'car',1.6);const t=performance.now();while(document.querySelector('#bstuck').hidden&&performance.now()-t<9000){G.pad.go=1;G.bk.t=G.bk.s=0;await new Promise(r=>setTimeout(r,50))}G.pad.go=0;return (performance.now()-t)/1000}""")
+    check('"Bring to road" shows soon after getting stuck', r < 5, f'{r:.1f} s'); check('it is written in Tamil and English', 'ரோட்டுக்கு கொண்டு வா' in t.js("document.querySelector('#bstuck').innerText") and 'Bring to road' in t.js("document.querySelector('#bstuck').innerText")); check('nothing overlaps while it shows', not t.js(OVERLAP), t.js(OVERLAP) or '')
+    t.js("document.querySelector('#bstuck').click()"); t.wait(400); r = t.js("[__game.W.road(__game.p.x,__game.p.z).o,document.querySelector('#bstuck').hidden]"); check('one tap puts it on the road, and the button goes', r[0] < 0 and r[1], r)
+    t.js("()=>{" + NOSE + "nose(B[20],'car',1.6)||nose(B[24],'car',1.6)}"); t.js("document.querySelector('#broad').click()"); check('the Menu has it too', t.js("__game.W.road(__game.p.x,__game.p.z).o") < 0)
+    r = t.js("()=>{" + NOSE + """let n=0,ok=0;for(const b of B){if(!nose(b,'bus',6))continue;n++;G.keys.w=true;const x=p.x,z=p.z;let far=0;for(let i=0;i<530;i++){G.step(.034);far=Math.max(far,Math.hypot(p.x-x,p.z-z))}G.keys.w=false;if(far>10)ok++;if(n>=8)break}return[ok,n]}"""); check('holding only Go against a wall, it backs off by itself and gets away', r[0] >= r[1] - 1, r)
+    r = t.js("()=>{" + NOSE + """let n=0,ok=0;const T=W.places.filter(q=>q.road);for(const b of B.slice(20)){if(!nose(b,'bus',2.5))continue;const q=T.find(q=>Math.hypot(q.road[0]-p.x,q.road[1]-p.z)>250);G.goTo(q.road[0],q.road[1],q.name);G.setAuto(true);if(!G.auto)continue;n++;const x=p.x,z=p.z;let far=0;for(let i=0;i<900&&G.auto;i++){G.step(.034);if(i%4==0)G.follow();far=Math.max(far,Math.hypot(p.x-x,p.z-z))}if(far>40)ok++;if(n>=5)break}G.setAuto(false);return[ok,n]}"""); check('auto ride frees itself too', r[0] >= r[1] - 1 and r[1] > 2, r)
+    check('no errors', not t.errors, t.errors or ''); t.close()
+
+
+@group
+def fall(b):
+    t = Game(b, keep=SEEN).open().go('ghat', 'bus'); t.js("()=>{__game.p.v=14;__game.goOver();for(let i=0;i<400&&!__game.tumble.done;i++)__game.step(.034)}"); t.g.wait_for_selector('#fell', state='visible'); check('over the edge: "Try again" shows', True); t.g.tap('#fell button'); t.wait(900)
+    check('Try again puts the ride back on the road', t.js("!__game.S.fall&&document.querySelector('#fell').hidden&&__game.W.road(__game.p.x,__game.p.z).o<1.5")); check('no errors', not t.errors, t.errors or ''); t.close()
+
+
+# ---------------------------------------------------------------- the screen
+@group
+def screen(b):
+    for n, size in PHONES.items():
+        t = Game(b, size).open(); g = t.g; g.wait_for_selector('#intro', state='hidden'); g.tap('#go'); g.wait_for_function("__game.S.mode==='ride'&&document.querySelector('#veil').hidden"); t.wait(900)
+        check(f'{n}: the first ride asks: wheel or arrows?', t.js(BUSY) == ['how'], t.js(BUSY)); g.tap('[data-how=arrows]'); t.wait(300); check(f'{n}: arrows chosen, and kept', t.js("!document.body.classList.contains('wheel')&&localStorage.getItem('namma-theni:steer')==='\"arrows\"'")); bad = []
+        for m in ('true', 'false'):
+            for r in ('car', 'bus', 'cycle', 'bcart'): t.js(f"()=>{{__game.setRide('{r}');__game.setSteer({m})}}"); t.wait(450); bad += [f'{r} {o}' for o in t.js(OVERLAP)]
+        check(f'{n}: no button lies over another or off the screen', not bad, bad or ''); check(f'{n}: speed dial and small map are there', t.js("['#mm','#dial','#speed b'].every(q=>document.querySelector(q).getClientRects().length)"))
+        nav = t.js("(()=>{const r=document.querySelector('#hud nav').getBoundingClientRect();return[r.width*r.height/innerWidth/innerHeight,[...document.querySelectorAll('#hud nav button')].filter(b=>b.offsetHeight).map(b=>b.id)]})()"); check(f'{n}: the button bar is small, with Auto and Sound in sight', nav[0] < .05 and {'bmenu', 'bauto', 'bsound'} <= set(nav[1]), f'{nav[0]:.1%} of the screen')
+        g.tap('#bfold'); t.wait(150); check(f'{n}: one tap folds the bar away', t.js("[...document.querySelectorAll('#hud nav button')].filter(b=>b.offsetHeight).map(b=>b.id)") == ['bfold']); g.tap('#bfold')
+        c = t.js("()=>{const c=document.querySelector('#card');c.children[1].textContent='Try auto ride';c.children[2].textContent='Tap Auto and the ride drives itself to the next stop.';c.hidden=false;const r=c.getBoundingClientRect(),top=document.elementFromPoint(r.right-12,r.top+12).closest('#card');top?.dispatchEvent(new PointerEvent('pointerdown',{bubbles:true}));return[r.width*r.height/innerWidth/innerHeight,!!top,c.hidden]}"); check(f'{n}: a message is small and closes at a touch', c[0] < .08 and c[1] and c[2], f'{c[0]:.1%} of the screen')
+        g.tap('#bmenu'); t.wait(200); g.tap('#more .x'); a = t.js(BUSY); g.tap('#bmenu'); t.wait(200); g.touchscreen.tap(5, size[1] / 2); t.wait(200); check(f'{n}: the Menu closes with the cross, or a touch outside', a == [] and t.js(BUSY) == []); check(f'{n}: Map, area, ride, view and music are in the Menu', t.js("['bmap','barea','bswap','bview','bmusic'].every(k=>document.querySelector('#more [data-do='+k+']'))")); check(f'{n}: no errors', not t.errors, t.errors or ''); t.close()
+    t = Game(b, (390, 844), keep=SEEN).open().go(); check('a player who has chosen is not asked again', t.js(BUSY) == []); t.g.tap('#mm'); t.wait(500); check('a tap on the small map opens the big map', t.js("!document.querySelector('#map').hidden")); t.close()
+    t = Game(b, (1280, 720), False).open().go(); check('computer: all seven buttons stay, and no question is asked', t.js("[...document.querySelectorAll('#hud nav button')].filter(b=>b.offsetHeight&&b.id!=='bmenu').length") >= 6 and t.js(BUSY) == []); check('computer: the phone-only parts are hidden', t.js("['#bfold','#pg','#wheel','#dial','.pop .x'].every(q=>!document.querySelector(q)?.offsetHeight)")); t.close()
+
+
+# ---------------------------------------------------------------- sound
+@group
+def sound(b):
+    t = Game(b, (360, 640), keep={**SEEN, 'song': '""'}).open(); g = t.g; g.wait_for_selector('#intro', state='hidden'); g.tap('#go'); g.wait_for_function("__game.S.mode==='ride'&&document.querySelector('#veil').hidden"); g.wait_for_function("__game.en.R.buf&&__game.en.D.buf&&__game.en.D.crash&&__game.en.C.buf"); t.wait(1200)
+    ST = "[__game.S.sound,__game.en.C.AC.state]"; check('sound starts with the first tap', t.js(ST) == [True, 'running'], t.js(ST))
+    for kind in ('kothu', 'stand'):
+        r = t.js("""async kind=>{const G=__game,W=G.W,R=G.en.R,s=R.spots.find(q=>q.kind===kind),O=[];for(const way of[0,Math.PI]){const q=W.road(s.x,s.z);G.p.x=q.s.ax+q.s.dx*q.t;G.p.z=q.s.az+q.s.dz*q.t;G.p.h=Math.atan2(q.s.dx,q.s.dz)+way;for(let i=0;i<40;i++){G.p.v=0;await new Promise(r=>setTimeout(r,60))}const v=G.cam.position.clone().set(s.x,G.p.y+1,s.z).applyMatrix4(G.cam.matrixWorldInverse),l=R.loops[kind];O.push([v.x>0?1:-1,l?.pan.pan.value,l?.g.gain.value])}return O}""", kind)
+        check(f'{kind}: heard on the side it stands on', all(q[1] and q[0] * q[1] > .2 and q[2] > .15 for q in r) and r[0][0] != r[1][0], [[q[0], round(q[1] or 0, 2)] for q in r])
+    r = t.js("""()=>{const R=__game.en.R,b=R.buf,d=b.getChannelData(0),sr=b.sampleRate,L=R.loops.kothu||R.voice('kothu',true),a=L.s.loopStart*sr|0,z=L.s.loopEnd*sr|0,h=sr/200|0,e=[];for(let i=a;i<z;i+=h){let s=0;for(let k=0;k<h;k++)s+=d[i+k]**2;e.push(Math.sqrt(s/h))}const m=Math.max(...e);let n=0,last=-9;for(let i=1;i<e.length;i++)if(Math.log(e[i]+.003)-Math.log(e[i-1]+.003)>.4&&e[i]>.1*m&&i-last>8){n++;last=i}return{perSec:n/((z-a)/sr),secs:(z-a)/sr,end:L.s.loopEnd<b.duration}}""")
+    check('the kothu beat is fast: 8 or more strokes a second', r['perSec'] >= 8 and r['end'], f"{r['perSec']:.1f} a second")
+    g.tap('#bmenu'); t.wait(1500); q = t.js("Object.values(__game.en.R.loops).every(l=>l.g.gain.value<.03)"); g.tap('#more .x'); check('the street goes quiet while the Menu is open', q)
+    r = t.js("async()=>{const G=__game,q=G.W.places.find(q=>q.key==='collector');G.p.x=q.road[0];G.p.z=q.road[1];await new Promise(r=>setTimeout(r,4500));return Object.keys(G.en.R.loops)}"); check('far away, the stall and the stand are silent', r == [], r)
+    t.js("__game.en.C.AC.suspend()"); t.wait(2600); check('sound comes back by itself after a phone call or alert', t.js(ST) == [True, 'running'], t.js(ST))
+    t.js("()=>{const A=__game.en.C.AC;window.__old=A;A.suspend();A.resume=()=>Promise.reject(Error('no'))}"); t.wait(1200)
+    for _ in range(4): g.touchscreen.tap(180, 330); t.wait(700)
+    g.wait_for_function("__game.en.C.buf&&__game.en.D.buf"); t.wait(500); check('when it cannot come back, it starts afresh', t.js("__game.en.C.AC!==__old&&__game.en.C.AC.state==='running'"))
+    g.tap('#bsound'); t.wait(700); a = t.js(ST); g.touchscreen.tap(180, 330); t.wait(600); check('Sound off stays off', a[0] is False and t.js(ST)[0] is False); g.tap('#bsound'); t.wait(700); check('Sound on works again', t.js(ST) == [True, 'running'])
+    r = t.js("""()=>{const G=__game,p=G.p,D=G.en.D;let got=0,n=0;const o=D.hit.bind(D);D.hit=(...a)=>{got++;return o(...a)};G.setRide('car');for(const a of G.agents.filter(a=>!a.foot&&a.on&&a.x!=null&&a.k!=='cow').slice(0,6)){const was=got;n++;for(let k=0;k<40&&got===was;k++){p.h=a.h;p.x=a.x-Math.sin(a.h)*(3.4-k*.1);p.z=a.z-Math.cos(a.h)*(3.4-k*.1);p.y=a.y;p.v=12;G.step(.034)}if(got===was)n+=100}return[got,n]}"""); check('hitting a vehicle: டிஷ்யூம்!', r[0] >= 3, r)
+    r = t.js("""()=>{const G=__game,W=G.W,p=G.p,D=G.en.D;let v=0;const o=D.wall.bind(D);D.wall=(a,b)=>{v=a;return o(a,b)};for(const b of[...W.bchunks.values()].flat().filter(b=>b.shop)){const f=b.front,vx=-b.uz*f,vz=b.ux*f,x=b.x+vx*(b.d/2+8),z=b.z+vz*(b.d/2+8);if(W.blocked(x,W.drive(x,z).y+1,z))continue;G.setRide('car');p.x=x;p.z=z;p.h=Math.atan2(-vx,-vz);p.v=10;p.y=W.drive(x,z).y;for(let i=0;i<60&&!v;i++){p.v=Math.max(p.v,9);G.step(.034)}if(v)return v}return 0}"""); check('hitting a wall: the crash sound', r > 3, f'{r:.1f} m/s')
+    t.js("__game.setSong('naraina')"); t.wait(3500); a = t.js("[!__game.en.M.el.paused,__game.en.M.el.currentTime]"); t.js("__game.setSong('')"); t.wait(900); check('music plays, and rests when turned off', a[0] and a[1] > .3 and t.js("__game.en.M.el.paused"), a); check('no errors', not t.errors, t.errors or ''); t.close()
+
+
+# ---------------------------------------------------------------- first page, posts, weather, files
+@group
+def rest(b):
+    t = Game(b, keep=SEEN).open(); check('the name is on the first page, white on red', t.js("(()=>{const e=document.querySelector('.by'),b=e.querySelector('b');return /Venthan Gowtham/.test(e.innerText)&&b.getClientRects().length>0&&e.querySelector('a').href.includes('github.com/VenthanGowthamS')})()")); credits = t.js("document.querySelector('#credits').textContent"); check('credits name everybody whose work is used', all(k in credits for k in ('Venthan Gowtham', 'ElevenLabs', 'Kevin MacLeod', 'CC BY 4.0', 'OpenStreetMap', 'three.js', 'HYD Overdrive')))
+    t.go(); r = t.js("()=>{const G=__game,O=[];for(const k of['rain','mist','clear']){G.weather(k);G.rain.visible;O.push(G.S.wx)}for(const v of[0,1,2,3])G.setView(v);G.setView(0);return O}"); check('weather and views change', r == ['rain', 'mist', 'clear'], r)
+    r = t.js("""()=>{const G=__game,W=G.W,p=G.p;G.setRide('lorry');for(const c of W.chunks.values())for(const e of c.s.pole||[]){const q=W.road(e[0],e[2]);if(!q||q.o>1.5)continue;const h=Math.atan2(q.s.dx,q.s.dz);p.h=h;p.x=e[0]-Math.sin(h)*7;p.z=e[2]-Math.cos(h)*7;p.y=W.drive(p.x,p.z).y;const n=G.smash.L.length;for(let k=0;k<60&&G.smash.L.length===n;k++){p.v=14;p.h=h;G.step(.034)}if(G.smash.L.length>n)return true}return false}"""); check('a lorry knocks a post over', r); check('no errors', not t.errors, t.errors or ''); t.close()
+    miss = []
+    for f in sorted(p for d in ('js', 'audio', 'music', 'img', 'data') for p in (ROOT / d).iterdir()):
+        q = f.relative_to(ROOT).as_posix()
+        try: same = urllib.request.urlopen(urllib.request.Request(URL + q, headers={'User-Agent': 'namma-theni-tests'}), timeout=60).read() == f.read_bytes()
+        except Exception: same = False
+        if not same: miss.append(q)
+    check('every file is served, and is the same as here', not miss, miss or '')
+    if ARG.url:
+        try: code = urllib.request.urlopen(urllib.request.Request(URL + 'api/hit', b'{"id":"x"}', {'content-type': 'application/json', 'User-Agent': 'namma-theni-tests'}), timeout=30).status
+        except urllib.error.HTTPError as e: code = e.code
+        check('live: the player count answers, and turns away a wrong id', code == 400, code)
+
+
+if ARG.url: URL = ARG.url.rstrip('/') + '/'
+else:
+    srv = http.server.ThreadingHTTPServer(('127.0.0.1', 0), functools.partial(Quiet, directory=str(ROOT))); threading.Thread(target=srv.serve_forever, daemon=True).start(); URL = f'http://localhost:{srv.server_port}/'
+only = [k for k in ARG.only.split(',') if k]; T0 = time.time(); print('Testing', URL)
+with sync_playwright() as pw:
+    exe = os.environ.get('CHROME') or next((p for p in ('/usr/bin/google-chrome',) if os.path.exists(p)), None)
+    for f in GROUPS:
+        if only and f.__name__ not in only: continue
+        print(f'\n{f.__name__}', flush=True); br = pw.chromium.launch(executable_path=exe, args=['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--no-sandbox', '--autoplay-policy=no-user-gesture-required'])
+        try: f(br)
+        except Exception as e: check(f'{f.__name__} ran to the end', False, str(e).split('\n')[0][:300]); traceback.print_exc(limit=1)
+        finally: br.close()
+bad = [n for n, ok in RESULT if not ok]; print(f'\n{len(RESULT) - len(bad)} of {len(RESULT)} passed in {time.time() - T0:.0f} s'); [print('  FAILED:', n) for n in bad]; sys.exit(1 if bad or not RESULT else 0)

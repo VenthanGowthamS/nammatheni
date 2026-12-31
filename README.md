@@ -16,6 +16,16 @@ Then open http://localhost:8000. Opening `index.html` by double-click does not w
 
 Any static host works. Point it at the top folder of this repository, with no build command. On GitHub Pages: Settings, Pages, Deploy from a branch, `main`, `/ (root)`.
 
+## Tests, before and after every release
+
+Every bug that was fixed has a check in `tests/regression.py`: reverse, getting stuck, auto ride, falling, the phone screen, sound, music, and a robot that rides through all seven areas.
+
+    pip install playwright && playwright install chromium
+    python3 tests/regression.py                                 # before a release: all must pass
+    python3 tests/regression.py https://nammatheni.pages.dev    # after it: the live site
+
+GitHub runs them on every push to `main`. A release goes out only when all pass. When a new bug is fixed, add its check here.
+
 ## Player count
 
 The first page shows how many people have played, at the top right. The first time someone opens the game, `js/visit.js` makes a random id and keeps it in that browser; when they start their first ride it sends "play". The count is kept in one table, `nt_visitors`, in the Pannaipuram Supabase project (`supabase/nammatheni_visitors.sql`). No name, contact, place, link or IP address is kept.

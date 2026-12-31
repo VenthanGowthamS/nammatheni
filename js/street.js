@@ -1,6 +1,6 @@
 // The sounds of the street, heard from the side they stand on: the kothu parotta griddle, the bus stand, sellers calling, temple bells.
-// Voices and sounds were made with ElevenLabs and kept here as one file; the kothu beat is put together from recorded strokes.
-const CLIP = { kothu: [.25, 12.8816], stand: [13.6316, 27.1316], bell: [27.632, 32.132], madurai: [32.382, 35.762], dindigul: [36.012, 39.722], cumbum: [39.972, 43.112], periyakulam: [43.362, 46.422], tea: [46.672, 49.332], kothucall: [49.582, 52.392], malli: [52.642, 56.502], mango: [56.752, 60.292], poo: [60.542, 61.882], fruit: [62.132, 65.252] };
+// Voices and sounds were made with ElevenLabs and kept here as one file; the kothu beat keeps the hands' own timing, with short breaks put in.
+const CLIP = { kothu: [0.25, 14.2752], stand: [15.0252, 28.5252], bell: [29.025, 33.525], madurai: [33.775, 37.155], dindigul: [37.405, 41.115], cumbum: [41.365, 44.505], periyakulam: [44.755, 47.815], tea: [48.065, 50.725], kothucall: [50.975, 53.785], malli: [54.035, 57.895], mango: [58.145, 61.685], poo: [61.935, 63.275], fruit: [63.525, 66.645] };
 const LOOPS = { kothu: { r: 62, v: 1.05 }, stand: { r: 85, v: .6 } };
 // who calls what: how far it carries, how loud, and the least and most seconds between calls
 const CALLS = { stand: { k: ['madurai', 'dindigul', 'cumbum', 'periyakulam'], r: 70, v: 1, gap: [2, 4.5] }, flower: { k: ['malli', 'malli', 'poo'], r: 42, v: .95, gap: [5, 9] }, fruit: { k: ['mango', 'fruit'], r: 40, v: .9, gap: [6, 11] }, tea: { k: ['tea'], r: 38, v: .9, gap: [7, 13] }, kothu: { k: ['kothucall'], r: 45, v: .85, gap: [9, 15] }, bell: { k: ['bell'], r: 75, v: .8, gap: [10, 18] } };

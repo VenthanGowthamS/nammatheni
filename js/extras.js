@@ -49,12 +49,25 @@ const HITS = [[0, 1.06], [1.95, 2.62], [2.76, 3.8], [6.22, 7.12]], HARD = [4.6, 
 export class Dishum {
   constructor(AC, out, noise) { this.AC = AC; this.out = out; this.noise = noise; this.buf = null; this.next = 0; this.last = -1; fetch('audio/dishum.mp3').then(r => { if (!r.ok) throw Error('no voice file'); return r.arrayBuffer(); }).then(b => AC.decodeAudioData(b)).then(b => { this.buf = b; }).catch(e => console.warn(e)); }
   // speed in metres a second; a second hit straight after stays quiet
-  hit(speed) {
+  hit(speed, hard = speed > 13 && Math.random() < .5) {
     const A = this.AC, t = A.currentTime; if (t < this.next) return false; this.next = t + 1.3; const k = Math.min(1, .55 + speed / 28);
     // the punch: a slap of noise and a deep drop
     const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = .6; f.frequency.setValueAtTime(2400, t); f.frequency.exponentialRampToValueAtTime(260, t + .16); g.gain.setValueAtTime(.9 * k, t); g.gain.exponentialRampToValueAtTime(.001, t + .2); s.connect(f); f.connect(g); g.connect(this.out); s.start(t, Math.random()); s.stop(t + .22);
     const o = A.createOscillator(), h = A.createGain(); o.frequency.setValueAtTime(170, t); o.frequency.exponentialRampToValueAtTime(42, t + .2); h.gain.setValueAtTime(.8 * k, t); h.gain.exponentialRampToValueAtTime(.001, t + .3); o.connect(h); h.connect(this.out); o.start(t); o.stop(t + .32);
-    if (this.buf) { let i; do i = Math.floor(Math.random() * HITS.length); while (i === this.last); this.last = i; const [a, b] = speed > 13 && Math.random() < .5 ? HARD : HITS[i], v = A.createBufferSource(), w = A.createGain(); v.buffer = this.buf; w.gain.value = 1.15 * k; v.connect(w); w.connect(this.out); v.start(t + .03, a, b - a); }
+    if (this.buf) { let i; do i = Math.floor(Math.random() * HITS.length); while (i === this.last); this.last = i; const [a, b] = hard ? HARD : HITS[i], v = A.createBufferSource(), w = A.createGain(); v.buffer = this.buf; w.gain.value = 1.15 * k; v.connect(w); w.connect(this.out); v.start(t + .03, a, b - a); }
     return true;
+  }
+}
+
+/* ---------- music on the road: Kevin MacLeod (incompetech.com), CC BY 4.0, re-encoded ---------- */
+export const SONGS = [['naraina', 'Naraina'], ['vadodora', 'Vadodora'], ['jalandhar', 'Jalandhar']];
+let spot = 0, lastSong = ''; // where the song had got to, should the sound have to start afresh
+export class Music {
+  constructor(AC, out) { this.AC = AC; const el = this.el = new Audio; el.preload = 'none'; this.g = AC.createGain(); this.g.gain.value = 0; AC.createMediaElementSource(el).connect(this.g); this.g.connect(out); this.song = ''; this.on = false; this.bad = 0; el.onended = () => this.next?.(); el.onerror = () => { if (this.song) { this.bad = performance.now(); } }; el.ontimeupdate = () => { spot = el.currentTime; }; }
+  // plays the song, or rests when there is none. Called about twice a second, and from the first tap, which a phone needs
+  tend(song, level) {
+    const el = this.el, t = this.AC.currentTime; if (!song) { if (!el.paused) { this.g.gain.setTargetAtTime(0, t, .1); el.pause(); } return; } if (this.bad && performance.now() - this.bad < 20000) return; this.bad = 0;
+    if (song !== this.song) { this.song = song; el.src = 'music/' + song + '.mp3'; if (song === lastSong && spot > 1) { const at = spot; el.addEventListener('loadedmetadata', () => { el.currentTime = at; }, { once: true }); } lastSong = song; }
+    this.g.gain.setTargetAtTime(level, t, .4); if (el.paused) el.play().catch(() => { });
   }
 }

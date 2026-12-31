@@ -33,7 +33,7 @@ On Cloudflare Pages it goes through `functions/api/hit.js`. On any other host, o
 | P / O | Pick up people / let everyone off |
 | B / R | Back to where you jumped from / back to your ride |
 | C / V / G / M | Change ride / view (behind, rider, drone, roadside) / area / map |
-| N / U | Change the weather / hide the controls |
+| N / Y / U | Change the weather / change or stop the music / hide the controls |
 | T | Auto ride along the route |
 | F | Sit in a bus as a passenger |
 
@@ -49,5 +49,9 @@ Made with Claude, OpenStreetMap, Three.js and ElevenLabs.
 | Code help | Claude, by Anthropic |
 | Bus conductor voice | [ElevenLabs](https://elevenlabs.io), voice "Suri" |
 | "Dishyum!" on a crash | [ElevenLabs](https://elevenlabs.io), voice "Sandy" |
+| Music: "Naraina", "Vadodora", "Jalandhar" | [Kevin MacLeod](https://incompetech.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), re-encoded |
+| Roads and places | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
+| 3D drawing | [three.js](https://threejs.org) |
+| Inspired by | [HYD Overdrive](https://hydoverdrive.in) by Gadiyaram Satya Srivatsav, and [Pune Metro](https://metro-sim.unmesh.dev) |
 
 Streets, rivers and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Hills: Terrain Tiles. 3D: [three.js](https://threejs.org). Most houses, the shops, the schools and the bus routes are imagined, and the landmarks are simplified.

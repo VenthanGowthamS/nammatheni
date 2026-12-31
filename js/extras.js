@@ -47,7 +47,17 @@ export class Conductor {
 // four shouts of "dishyum!" and one "damaal!" in audio/dishum.mp3, start and end in seconds
 const HITS = [[0, 1.06], [1.95, 2.62], [2.76, 3.8], [6.22, 7.12]], HARD = [4.6, 5.38];
 export class Dishum {
-  constructor(AC, out, noise) { this.AC = AC; this.out = out; this.noise = noise; this.buf = null; this.next = 0; this.last = -1; fetch('audio/dishum.mp3').then(r => { if (!r.ok) throw Error('no voice file'); return r.arrayBuffer(); }).then(b => AC.decodeAudioData(b)).then(b => { this.buf = b; }).catch(e => console.warn(e)); }
+  constructor(AC, out, noise) { this.AC = AC; this.out = out; this.noise = noise; this.buf = null; this.next = 0; this.last = -1; fetch('audio/dishum.mp3').then(r => { if (!r.ok) throw Error('no voice file'); return r.arrayBuffer(); }).then(b => AC.decodeAudioData(b)).then(b => { this.buf = b; }).catch(e => console.warn(e)); fetch('audio/crash.mp3').then(r => { if (!r.ok) throw Error('no crash file'); return r.arrayBuffer(); }).then(b => AC.decodeAudioData(b)).then(b => { this.crash = b; }).catch(e => console.warn(e)); }
+  // into a wall: the recorded crash, or one built here while that is not loaded. big: 1 for a bus or car, less for a cycle
+  wall(speed, big = 1) {
+    const A = this.AC, t = A.currentTime, k = Math.min(1, .35 + speed / 15) * big;
+    if (this.crash) { const s = A.createBufferSource(), g = A.createGain(), f = A.createBiquadFilter(); s.buffer = this.crash; s.playbackRate.value = (big < 1 ? 1.35 : 1.05 - speed / 90) * (.95 + Math.random() * .1); f.type = 'lowpass'; f.frequency.value = 1800 + speed * 900; g.gain.value = 1.1 * k; s.connect(f); f.connect(g); g.connect(this.out); s.start(t); }
+    const n = (d, v, f0, f1, type, at = 0) => { const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; f.type = type; f.Q.value = .8; f.frequency.setValueAtTime(f0, t + at); f.frequency.exponentialRampToValueAtTime(f1, t + at + d); g.gain.setValueAtTime(v * k, t + at); g.gain.exponentialRampToValueAtTime(.001, t + at + d); s.connect(f); f.connect(g); g.connect(this.out); s.start(t + at, Math.random()); s.stop(t + at + d + .02); };
+    const o = A.createOscillator(), h = A.createGain(); o.frequency.setValueAtTime(120, t); o.frequency.exponentialRampToValueAtTime(38, t + .22); h.gain.setValueAtTime(.85 * k, t); h.gain.exponentialRampToValueAtTime(.001, t + .32); o.connect(h); h.connect(this.out); o.start(t); o.stop(t + .34);
+    if (!this.crash) { n(.28, .8, 1700, 220, 'bandpass'); n(.14, .5, 3400, 1500, 'bandpass', .05); if (speed > 7) n(.4, .16, 7000, 5200, 'highpass', .1); }
+  }
+  // the long scrape along a wall
+  rub(k) { const A = this.AC; if (!this.r) { if (k < .05) return; const s = A.createBufferSource(), f = A.createBiquadFilter(), g = A.createGain(); s.buffer = this.noise; s.loop = true; f.type = 'bandpass'; f.Q.value = 2.2; f.frequency.value = 900; g.gain.value = 0; s.connect(f); f.connect(g); g.connect(this.out); s.start(); this.r = { f, g }; } this.r.g.gain.setTargetAtTime(k < .05 ? 0 : k * .3, A.currentTime, .05); this.r.f.frequency.setTargetAtTime(600 + k * 1300 + Math.random() * 300, A.currentTime, .06); }
   // speed in metres a second; a second hit straight after stays quiet
   hit(speed, hard = speed > 13 && Math.random() < .5) {
     const A = this.AC, t = A.currentTime; if (t < this.next) return false; this.next = t + 1.3; const k = Math.min(1, .55 + speed / 28);

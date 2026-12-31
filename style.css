@@ -130,3 +130,4 @@ body.falling :is(#wheel,#pg,#steer){visibility:hidden}
 #credits .who{text-align:center;font-weight:600;line-height:1.25}#credits .who b{display:block;font-size:34px;font-weight:800;color:var(--red)}#credits .who span{display:block;font-size:20px;font-weight:700}#credits ul{list-style:none;margin:0;padding:0;display:grid;gap:9px}#credits li b{display:block;font-size:13px;color:#7a5a4a}#credits a{color:var(--red);font-weight:700}#credits .fan{font-weight:600;text-align:center}
 #fcredits{background:var(--red);color:#fff}
 #wheel svg+svg,#wheel[data-k=bar] svg:first-child{display:none}#wheel[data-k=bar] svg+svg{display:block}#steer[hidden]{display:none!important}
+#bstuck{background:var(--red)!important;color:#fff}

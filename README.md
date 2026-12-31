@@ -49,6 +49,9 @@ Made with Claude, OpenStreetMap, Three.js and ElevenLabs.
 | Code help | Claude, by Anthropic |
 | Bus conductor voice | [ElevenLabs](https://elevenlabs.io), voice "Suri" |
 | "Dishyum!" and the wall crash | [ElevenLabs](https://elevenlabs.io), voice "Sandy" and sound effects |
+| Bus stand, tea and parotta calls | [ElevenLabs](https://elevenlabs.io), voice "Sandy" |
+| Flower and fruit sellers | [ElevenLabs](https://elevenlabs.io), voice "Mangai" |
+| Kothu parotta beat, bus stand and temple bell | [ElevenLabs](https://elevenlabs.io) sound effects; the beat is arranged from recorded strokes |
 | Music: "Naraina", "Vadodora", "Jalandhar" | [Kevin MacLeod](https://incompetech.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), re-encoded |
 | Roads and places | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
 | 3D drawing | [three.js](https://threejs.org) |

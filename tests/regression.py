@@ -44,6 +44,11 @@ class Game:
 
     def js(self, code, arg=None): return self.g.evaluate(code, arg)
     def wait(self, ms): self.g.wait_for_timeout(ms)
+    def until(self, code, secs=30):
+        """Waits for something to come true, so a slow computer does not raise a false alarm."""
+        try: self.g.wait_for_function(code, timeout=secs * 1000); return True
+        except Exception: return False
+
     def close(self): self.c.close()
 
 
@@ -62,7 +67,7 @@ def reverse(b):
     for ride, mode in (('car', 'wheel'), ('car', 'arrows'), ('bike', 'wheel'), ('bcart', 'arrows')):
         t.js(f"()=>{{__game.setAuto(false);__game.setRide('{ride}');__game.setSteer({'true' if mode == 'wheel' else 'false'})}}"); t.wait(500); t.js("__game.toRoad()"); t.wait(200)
         go, br = mid('#pg') if mode == 'wheel' else mid('#dpad', .15), mid('#pb')
-        send('touchStart', [go]); t.wait(1500); v1 = t.js("__game.p.v"); send('touchStart', [go, br]); t.wait(3800); v2 = t.js("__game.p.v"); lit = t.js("document.querySelector('#pb').dataset.k"); send('touchEnd', []); t.wait(500)
+        send('touchStart', [go]); t.until('__game.p.v>1'); v1 = t.js("__game.p.v"); send('touchStart', [go, br]); t.until("__game.p.v<-1.5&&document.querySelector('#pb').dataset.k==='rev'"); v2 = t.js("__game.p.v"); lit = t.js("document.querySelector('#pb').dataset.k"); send('touchEnd', []); t.until('!__game.pad.go&&!__game.pad.br&&!__game.held', 3)
         check(f'{ride}, {mode}: Go moves it, and Brake / Reverse goes back even with a thumb still on Go', v1 > .25 and v2 < -.8, f'{v1:.1f} then {v2:.1f} m/s'); off = t.js("[__game.pad.go,__game.pad.br,__game.held]"); check(f'{ride}, {mode}: the button lights up Reverse, and lets go', lit == 'rev' and not any(off), [lit, off])
     r = t.js("""()=>{const G=__game,W=G.W,p=G.p,K=G.keys,O={};let s=5;const R=()=>(s=s*16807%2147483647)/2147483647;let soft=null;for(let i=0;i<9000&&!soft;i++){const x=p.x+(R()-.5)*900,z=p.z+(R()-.5)*900,r=W.road(x,z);if(r&&(r.o<9||r.o>40))continue;let ok=true;for(let a=0;a<6.28&&ok;a+=.5)for(const d of[0,5,10,15])if(W.blocked(x+Math.cos(a)*d,W.ground(x,z)+1,z+Math.sin(a)*d))ok=false;if(ok)soft=[x,z]}
      for(const r of['bus','car','bike','lorry','cycle']){G.setRide(r);p.x=soft[0];p.z=soft[1];p.h=1;p.v=0;p.y=W.drive(p.x,p.z).y;K.arrowdown=true;for(let i=0;i<118;i++)G.step(.034);K.arrowdown=false;O[r]=+Math.hypot(p.x-soft[0],p.z-soft[1]).toFixed(1)}return O}""")
@@ -131,16 +136,16 @@ def sound(b):
         check(f'{kind}: heard on the side it stands on', all(q[1] and q[0] * q[1] > .2 and q[2] > .15 for q in r) and r[0][0] != r[1][0], [[q[0], round(q[1] or 0, 2)] for q in r])
     r = t.js("""()=>{const R=__game.en.R,b=R.buf,d=b.getChannelData(0),sr=b.sampleRate,L=R.loops.kothu||R.voice('kothu',true),a=L.s.loopStart*sr|0,z=L.s.loopEnd*sr|0,h=sr/200|0,e=[];for(let i=a;i<z;i+=h){let s=0;for(let k=0;k<h;k++)s+=d[i+k]**2;e.push(Math.sqrt(s/h))}const m=Math.max(...e);let n=0,last=-9;for(let i=1;i<e.length;i++)if(Math.log(e[i]+.003)-Math.log(e[i-1]+.003)>.4&&e[i]>.1*m&&i-last>8){n++;last=i}return{perSec:n/((z-a)/sr),secs:(z-a)/sr,end:L.s.loopEnd<b.duration}}""")
     check('the kothu beat is fast: 8 or more strokes a second', r['perSec'] >= 8 and r['end'], f"{r['perSec']:.1f} a second")
-    g.tap('#bmenu'); t.wait(1500); q = t.js("Object.values(__game.en.R.loops).every(l=>l.g.gain.value<.03)"); g.tap('#more .x'); check('the street goes quiet while the Menu is open', q)
-    r = t.js("async()=>{const G=__game,q=G.W.places.find(q=>q.key==='collector');G.p.x=q.road[0];G.p.z=q.road[1];await new Promise(r=>setTimeout(r,4500));return Object.keys(G.en.R.loops)}"); check('far away, the stall and the stand are silent', r == [], r)
-    t.js("__game.en.C.AC.suspend()"); t.wait(2600); check('sound comes back by itself after a phone call or alert', t.js(ST) == [True, 'running'], t.js(ST))
+    g.tap('#bmenu'); t.until('Object.values(__game.en.R.loops).every(l=>l.g.gain.value<.03)', 15); q = t.js("Object.values(__game.en.R.loops).every(l=>l.g.gain.value<.03)"); g.tap('#more .x'); check('the street goes quiet while the Menu is open', q)
+    r = t.js("async()=>{const G=__game,q=G.W.places.find(q=>q.key==='collector');G.p.x=q.road[0];G.p.z=q.road[1];G.p.v=0;G.setAuto(false)}"); t.until('!Object.keys(__game.en.R.loops).length'); r = t.js('Object.keys(__game.en.R.loops)'); check('far away, the stall and the stand are silent', r == [], r)
+    t.js("__game.en.C.AC.suspend()"); t.wait(300); t.until("__game.en.C.AC.state==='running'", 20); check('sound comes back by itself after a phone call or alert', t.js(ST) == [True, 'running'], t.js(ST))
     t.js("()=>{const A=__game.en.C.AC;window.__old=A;A.suspend();A.resume=()=>Promise.reject(Error('no'))}"); t.wait(1200)
     for _ in range(4): g.touchscreen.tap(180, 330); t.wait(700)
     g.wait_for_function("__game.en.C.buf&&__game.en.D.buf"); t.wait(500); check('when it cannot come back, it starts afresh', t.js("__game.en.C.AC!==__old&&__game.en.C.AC.state==='running'"))
     g.tap('#bsound'); t.wait(700); a = t.js(ST); g.touchscreen.tap(180, 330); t.wait(600); check('Sound off stays off', a[0] is False and t.js(ST)[0] is False); g.tap('#bsound'); t.wait(700); check('Sound on works again', t.js(ST) == [True, 'running'])
     r = t.js("""()=>{const G=__game,p=G.p,D=G.en.D;let got=0,n=0;const o=D.hit.bind(D);D.hit=(...a)=>{got++;return o(...a)};G.setRide('car');for(const a of G.agents.filter(a=>!a.foot&&a.on&&a.x!=null&&a.k!=='cow').slice(0,6)){const was=got;n++;for(let k=0;k<40&&got===was;k++){p.h=a.h;p.x=a.x-Math.sin(a.h)*(3.4-k*.1);p.z=a.z-Math.cos(a.h)*(3.4-k*.1);p.y=a.y;p.v=12;G.step(.034)}if(got===was)n+=100}return[got,n]}"""); check('hitting a vehicle: டிஷ்யூம்!', r[0] >= 3, r)
     r = t.js("""()=>{const G=__game,W=G.W,p=G.p,D=G.en.D;let v=0;const o=D.wall.bind(D);D.wall=(a,b)=>{v=a;return o(a,b)};for(const b of[...W.bchunks.values()].flat().filter(b=>b.shop)){const f=b.front,vx=-b.uz*f,vz=b.ux*f,x=b.x+vx*(b.d/2+8),z=b.z+vz*(b.d/2+8);if(W.blocked(x,W.drive(x,z).y+1,z))continue;G.setRide('car');p.x=x;p.z=z;p.h=Math.atan2(-vx,-vz);p.v=10;p.y=W.drive(x,z).y;for(let i=0;i<60&&!v;i++){p.v=Math.max(p.v,9);G.step(.034)}if(v)return v}return 0}"""); check('hitting a wall: the crash sound', r > 3, f'{r:.1f} m/s')
-    t.js("__game.setSong('naraina')"); t.wait(3500); a = t.js("[!__game.en.M.el.paused,__game.en.M.el.currentTime]"); t.js("__game.setSong('')"); t.wait(900); check('music plays, and rests when turned off', a[0] and a[1] > .3 and t.js("__game.en.M.el.paused"), a); check('no errors', not t.errors, t.errors or ''); t.close()
+    t.js("__game.setSong('naraina')"); t.until('__game.en.M.el.currentTime>.3'); a = t.js("[!__game.en.M.el.paused,__game.en.M.el.currentTime]"); t.js("__game.setSong('')"); t.until('__game.en.M.el.paused', 10); check('music plays, and rests when turned off', a[0] and a[1] > .3 and t.js("__game.en.M.el.paused"), a); check('no errors', not t.errors, t.errors or ''); t.close()
 
 
 # ---------------------------------------------------------------- first page, posts, weather, files

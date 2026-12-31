@@ -24,6 +24,8 @@ export function ballOf(g) {
 export class Geo {
   constructor() { this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; }
   quad(a, b, c, d, n, k, uv = [0, 0, 1, 1]) {
+    if (n[1] === 1 && Math.abs(a[1] - c[1]) < .25) { // level and big enough: a person can stand on it
+      const x = b[0] - a[0], z = b[2] - a[2], w = Math.hypot(x, z), e = Math.hypot(c[0] - b[0], c[2] - b[2]); if (w >= .7 && e >= .7 && w * e >= 1.2) (this.tops ||= []).push((a[0] + c[0]) / 2, (a[1] + c[1]) / 2, (a[2] + c[2]) / 2, w, e, x / w, z / w); }
     const s = this.p.length / 3; k = k.isColor ? k : col(k);
     this.p.push(a[0], a[1], a[2], b[0], b[1], b[2], c[0], c[1], c[2], d[0], d[1], d[2]); const x = n[0], y = n[1], z = n[2], r = k.r, g = k.g, l = k.b;
     this.n.push(x, y, z, x, y, z, x, y, z, x, y, z); this.c.push(r, g, l, r, g, l, r, g, l, r, g, l);
@@ -84,7 +86,7 @@ export class Geo {
     g.setAttribute('position', f(this.p)); { const n = this.n, q = new Int8Array(n.length / 3 * 4); for (let i = 0, j = 0; i < n.length; i += 3, j += 4) { q[j] = Math.round(n[i] * 127); q[j + 1] = Math.round(n[i + 1] * 127); q[j + 2] = Math.round(n[i + 2] * 127); } g.setAttribute('normal', new THREE.BufferAttribute(q, 4, true)); } g.setAttribute('color', f(this.c));
     g.setAttribute('uv', new THREE.BufferAttribute(new Float32Array(this.u), 2));
     g.setIndex(this.p.length / 3 > 65535 ? new THREE.BufferAttribute(new Uint32Array(this.i), 1) : new THREE.BufferAttribute(new Uint16Array(this.i), 1));
-    ballOf(g); this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; return this.made = g;
+    if (this.tops) { g.userData.tops = this.tops; this.tops = null; } ballOf(g); this.p = []; this.n = []; this.c = []; this.u = []; this.i = []; return this.made = g;
   }
 }
 // a closed skin: at(v, t) is the point v of the way up at angle t (0 is the front), shade(v, t) darkens the folds
@@ -117,8 +119,8 @@ const FONT = "'Baloo Thambi 2',sans-serif";
 export function makeTextures() {
   const T = {};
   T.ground = paint(256, 256, (g, w, h) => { g.fillStyle = '#e9e9e9'; g.fillRect(0, 0, w, h); const r = rng(3); for (let i = 0; i < 260; i++) { const v = 190 + r() * 65 | 0; g.fillStyle = `rgba(${v},${v},${v},.35)`; g.beginPath(); g.arc(r() * w, r() * h, 4 + r() * 16, 0, 7); g.fill(); } speck(g, w, h, 5000, .16); });
-  const road = (marked, tone = marked ? '#4f5055' : '#6f6b67') => paint(512, 1024, (g, w, h) => {
-    g.fillStyle = tone; g.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 26000; i++) { const v = r() < .5 ? 18 : 205; g.fillStyle = `rgba(${v},${v},${v},${r() * .13})`; const s = .8 + r() * 1.3; g.fillRect(r() * w, r() * h, s, s); }
+  const road = (marked, tone = marked ? '#5d5a55' : '#736e67') => paint(512, 1024, (g, w, h) => {
+    g.fillStyle = tone; g.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 30000; i++) { const v = r() < .5 ? 16 : 212; g.fillStyle = `rgba(${v},${v},${v},${r() * .19})`; const s = .8 + r() * 1.5; g.fillRect(r() * w, r() * h, s, s); }
     // soft old patches and tyre wear, drawn so the ends of the tile meet
     for (let i = 0; i < 12; i++) { const x = r() * w, y = r() * h, q = 50 + r() * 90, a = .03 + r() * .05; for (const o of [-h, 0, h]) { const c = g.createRadialGradient(x, y + o, 4, x, y + o, q); c.addColorStop(0, `rgba(15,15,18,${a})`); c.addColorStop(1, 'rgba(15,15,18,0)'); g.fillStyle = c; g.fillRect(x - q, y + o - q, q * 2, q * 2); } }
     for (const x of [.16, .33, .67, .84]) { const c = g.createLinearGradient(w * (x - .06), 0, w * (x + .06), 0); c.addColorStop(0, 'rgba(0,0,0,0)'); c.addColorStop(.5, 'rgba(0,0,0,.13)'); c.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = c; g.fillRect(w * (x - .06), 0, w * .12, h); }
@@ -126,7 +128,14 @@ export function makeTextures() {
     if (marked) { g.fillStyle = 'rgba(232,230,218,.82)'; g.fillRect(24, 0, 8, h); g.fillRect(w - 32, 0, 8, h); g.fillRect(w / 2 - 4, 0, 8, h * .5); g.globalCompositeOperation = 'source-atop'; for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(80,80,85,${r() * .5})`; const x = [28, w - 28, w / 2][i % 3]; g.fillRect(x - 4 + r() * 8, r() * h, 1 + r() * 2, 1 + r() * 4); } g.globalCompositeOperation = 'source-over'; }
   });
   T.roadA = road(true); T.roadB = road(false);
-  T.tar = paint(512, 512, (g, w, h) => { g.fillStyle = '#4b4c51'; g.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 13000; i++) { const v = r() < .5 ? 18 : 205; g.fillStyle = `rgba(${v},${v},${v},${r() * .13})`; const s = .8 + r() * 1.3; g.fillRect(r() * w, r() * h, s, s); } });
+  T.tar = paint(512, 512, (g, w, h) => { g.fillStyle = '#595651'; g.fillRect(0, 0, w, h); const r = rng(5); for (let i = 0; i < 13000; i++) { const v = r() < .5 ? 18 : 205; g.fillStyle = `rgba(${v},${v},${v},${r() * .13})`; const s = .8 + r() * 1.3; g.fillRect(r() * w, r() * h, s, s); } });
+  // rain streaks, damp patches and dust for every wall, laid over the paint in world size (6 m wide, 7 m tall)
+  T.grime = paint(256, 512, (g, w, h) => {
+    g.fillStyle = '#fff'; g.fillRect(0, 0, w, h); const r = rng(29), all = (x, y, q, f) => { for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) if (x + ox > -q && x + ox < w + q && y + oy > -q * 6 && y + oy < h + q) f(x + ox, y + oy); };
+    for (let i = 0; i < 46; i++) { const q = 12 + r() * 40, a = .05 + r() * .1, x = r() * w, y = r() * h, dust = r() < .4; all(x, y, q, (X, Y) => { const c = g.createRadialGradient(X, Y, 1, X, Y, q); c.addColorStop(0, dust ? `rgba(168,132,88,${a})` : `rgba(58,60,46,${a})`); c.addColorStop(1, 'rgba(90,85,65,0)'); g.fillStyle = c; g.fillRect(X - q, Y - q, q * 2, q * 2); }); }
+    for (let i = 0; i < 90; i++) { const L = 40 + r() * 170, b = 1 + r() * r() * 9, a = .06 + r() * .2, x = r() * w, y = r() * h; all(x, y, L, (X, Y) => { const c = g.createLinearGradient(0, Y, 0, Y + L); c.addColorStop(0, 'rgba(38,40,32,0)'); c.addColorStop(.06, `rgba(38,40,32,${a})`); c.addColorStop(.5, `rgba(48,50,38,${a * .5})`); c.addColorStop(1, 'rgba(60,58,45,0)'); g.fillStyle = c; g.fillRect(X, Y, b, L); }); }
+    speck(g, w, h, 5200, .07);
+  });
   T.leaf = paint(256, 256, (g, w, h) => { g.fillStyle = '#8f9a80'; g.fillRect(0, 0, w, h); const r = rng(17); for (let i = 0; i < 1500; i++) { const v = 120 + i / 1500 * 135 | 0, x = r() * w, y = r() * h, a = r() * 3.14, s = 5 + r() * 6; g.fillStyle = `rgb(${v},${v},${v * .9 | 0})`; for (const [ox, oy] of [[0, 0], [w, 0], [-w, 0], [0, h], [0, -h]]) { if (x + ox < -12 || x + ox > w + 12 || y + oy < -12 || y + oy > h + 12) continue; g.beginPath(); g.ellipse(x + ox, y + oy, s, s * .42, a, 0, 7); g.fill(); } } });
   // Facades: eight rows, each row one storey tall and four bays wide.
   const R = 128, rows = 8, glow = document.createElement('canvas'); glow.width = 512; glow.height = R * rows; const e = glow.getContext('2d'); e.fillStyle = '#000'; e.fillRect(0, 0, 512, R * rows);

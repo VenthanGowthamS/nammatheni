@@ -5,7 +5,7 @@ const $ = s => document.querySelector(s), el = (tag, cls, text) => { const e = d
 // from: start beside another place than the one in the list. go: metres still to do after getting in. secs: time for the second star
 export const GOALS = {
   hills: { to: 'fallsv', done: 'Every bend, all the way to the waterfall' }, lake: { to: 'palace', done: 'Past the elephants to the Lake Palace' }, tea: { to: 'mettu', done: 'Through the tea to Bodimettu' },
-  dive: { act: 'dive', secs: 150, done: 'A proper dive at Anai Pillaiyar', task: 'Climb the steps and dive from the edge' }, minibus: { to: 'newbus', done: 'Old Bus Stand to New Bus Stand' }, falls: { act: 'sfalls', secs: 150, done: 'Soaked under Suruli Falls', task: 'Walk in and stand under the falls' },
+  dive: { act: 'dive', secs: 150, done: 'A proper dive at Anai Pillaiyar', task: 'Go up the rock and dive from the edge' }, minibus: { to: 'newbus', done: 'Old Bus Stand to New Bus Stand' }, falls: { act: 'sfalls', secs: 150, done: 'Soaked under Suruli Falls', task: 'Walk in and stand under the falls' },
   tractor: { to: 'vbridge', done: 'The load reached the river bridge' }, train: { act: 'station', go: 500, secs: 240, done: 'You caught the train', task: 'Get on the train at the platform' }, cart: { from: 'vbridge', to: 'snaanam', done: 'The bulls reached the bathing steps' },
   pedal: { act: 'boats', go: 120, secs: 210, done: 'Out on the lake, by leg power', task: 'Walk down the ramp and pedal out on the lake' }, share: { carry: 3, secs: 540, done: 'Three people reached their stops', task: 'Take 3 people where they want to go' }, school: { from: 'oldbus', act: 'school', done: 'In through the gate, on time', task: 'Cycle to school and walk in through the gate' }
 };

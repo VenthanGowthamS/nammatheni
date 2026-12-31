@@ -9,7 +9,7 @@ export function makeRain(few) {
   for (let i = 0; i < n; i++) { const x = Math.random(), y = Math.random(), z = Math.random(), k = i * 4; for (let c = 0; c < 4; c++) { a.set([x, y, z], (k + c) * 3); e.set([c & 1 ? 1 : -1, c >> 1], (k + c) * 2); } I.push(k, k + 1, k + 2, k + 1, k + 3, k + 2); }
   const g = new THREE.BufferGeometry; g.setAttribute('position', new THREE.BufferAttribute(a, 3)); g.setAttribute('end', new THREE.BufferAttribute(e, 2)); g.setIndex(I);
   const m = new THREE.ShaderMaterial({
-    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, uniforms: { t: { value: 0 }, at: { value: new THREE.Vector3 }, gap: { value: 1 }, tint: { value: new THREE.Color } },
+    transparent: true, depthWrite: false, fog: false, side: THREE.DoubleSide, forceSinglePass: true, uniforms: { t: { value: 0 }, at: { value: new THREE.Vector3 }, gap: { value: 1 }, tint: { value: new THREE.Color } },
     vertexShader: `attribute vec2 end;uniform float t,gap;uniform vec3 at;varying float a;const vec3 B=vec3(32.,20.,32.);
 void main(){vec3 q=position*B;q.y-=mod(t*20.,B.y);q.x+=mod(t*2.4,B.x);vec3 w=mod(q-at+B*.5,B)-B*.5+at;vec2 r=w.xz-at.xz;float d=length(r);
 w.y-=end.y*.75;w.x+=end.y*.09;w.xz+=vec2(-r.y,r.x)/max(d,.1)*end.x*(.004+d*.0011);

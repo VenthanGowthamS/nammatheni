@@ -1,16 +1,17 @@
 // Animals with real shapes: skins stretched over rings, legs with joints. All face +z with the feet at y = 0.
 import * as THREE from 'three';
+import { elephant, moveElephant, waterAt } from './elephant.js';
 import { Geo, SPH, CONE, CYL8, skin, lerp, smooth, clamp, rng, paint } from './kit.js';
 
 const cat = (a, b, c, d, t) => .5 * (2 * b + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t * t * t);
 // rows are [along, up, half width, height above, depth below]; the skin runs smoothly through them
 const along = (R, v) => { const u = v * (R.length - 1), i = Math.min(R.length - 2, u | 0), t = u - i, q = j => R[clamp(j, 0, R.length - 1)]; return R[0].map((_, k) => cat(q(i - 1)[k], q(i)[k], q(i + 1)[k], q(i + 2)[k], t)); };
-const hide = (R, J, n, shade) => skin(J, n, (v, t) => { const [z, y, w, hu, hd] = along(R, v), c = Math.cos(t); return [Math.sin(t) * w, y - c * (c > 0 ? hd : hu), z]; }, shade && ((v, t) => shade(v, t)));
+export const hide = (R, J, n, shade) => skin(J, n, (v, t) => { const [z, y, w, hu, hd] = along(R, v), c = Math.cos(t); return [Math.sin(t) * w, y - c * (c > 0 ? hd : hu), z]; }, shade && ((v, t) => shade(v, t)));
 // a leg from the hoof up: [height, forward, half width, half depth]
-const leg = (R, J, n, shade) => skin(J, n, (v, t) => { const [y, z, w, d] = along(R, v); return [Math.sin(t) * w, y, z + Math.cos(t) * d]; }, shade);
+export const leg = (R, J, n, shade) => skin(J, n, (v, t) => { const [y, z, w, d] = along(R, v); return [Math.sin(t) * w, y, z + Math.cos(t) * d]; }, shade);
 const at = (x, y, z, rx = 0, ry = 0, s = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, 0, 'YXZ')), new THREE.Vector3(s, s, s));
-const curve = (G, P, r0, r1, k, seg = 7, k1 = k) => { for (let i = 0; i + 1 < P.length; i++) { const n = P.length - 1, a = lerp(r0, r1, i / n), b = lerp(r0, r1, (i + 1) / n); G.limb(P[i], P[i + 1], a, b, i > n * .6 ? k1 : k, seg); G.add(SPH, i > n * .6 ? k1 : k, ...P[i + 1], 0, 0, 0, b); } };
-const bez = (a, b, c, d, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return a.map((_, k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); });
+export const curve = (G, P, r0, r1, k, seg = 7, k1 = k) => { for (let i = 0; i + 1 < P.length; i++) { const n = P.length - 1, a = lerp(r0, r1, i / n), b = lerp(r0, r1, (i + 1) / n); G.limb(P[i], P[i + 1], a, b, i > n * .6 ? k1 : k, seg); G.add(SPH, i > n * .6 ? k1 : k, ...P[i + 1], 0, 0, 0, b); } };
+export const bez = (a, b, c, d, n) => Array.from({ length: n + 1 }, (_, i) => { const t = i / n, u = 1 - t; return a.map((_, k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]); });
 
 /* ---------- a hill bull of the kind seen around Theni: hump, dewlap, long horns ---------- */
 const BB = [[-.93, 1.16, .03, .05, .05], [-.88, 1.16, .17, .15, .2], [-.7, 1.13, .27, .24, .31], [-.42, 1.08, .3, .26, .34], [-.1, 1.05, .33, .28, .37], [.2, 1.05, .32, .3, .36], [.45, 1.1, .28, .3, .38], [.65, 1.18, .21, .26, .38], [.83, 1.29, .155, .21, .31], [.99, 1.4, .125, .17, .22], [1.12, 1.48, .1, .12, .14], [1.16, 1.5, .04, .05, .06]];
@@ -59,26 +60,6 @@ export function horse(G, { k = '#7a4424', mane = '#1d1512', sock = '#e9e2d4', x 
   for (const e of [1, -1]) for (const [g, zz, s, r0] of [[P.fl, .46, e, .15], [P.hl, -.55, -e, .15]]) { const n = G.count; G.addM(g, k, at(x + e * r0, 0, z + zz)); if (s > 0) G.add(CYL8, sock, x + e * r0, .16, z + zz - (zz < 0 ? .01 : 0), 0, 0, 0, .043, .13, .048); if (step >= 0) G.tag(n, 0, 100 + step, () => s * .2); } return G;
 }
 
-/* ---------- elephant ---------- */
-const EB = [[-1.42, 1.72, .05, .1, .1], [-1.36, 1.72, .42, .4, .5], [-1.1, 1.72, .68, .62, .72], [-.6, 1.72, .84, .74, .86], [0, 1.72, .9, .82, .92], [.5, 1.74, .86, .76, .88], [.92, 1.84, .7, .62, .78], [1.2, 1.98, .52, .5, .6], [1.4, 2.06, .42, .42, .44], [1.44, 2.08, .1, .1, .1]];
-const EH = [[-.4, .02, .2, .2, .2], [-.34, .02, .4, .42, .36], [-.1, .04, .5, .54, .46], [.16, .04, .48, .52, .46], [.4, -.02, .4, .4, .42], [.56, -.12, .27, .26, .32], [.66, -.2, .16, .15, .2], [.68, -.22, .04, .04, .05]];
-const EL = [[0, .05, .2, .24], [.06, .05, .215, .25], [.16, .03, .18, .2], [.4, 0, .165, .185], [.75, .02, .185, .21], [1.1, 0, .23, .28], [1.5, 0, .27, .36], [1.75, 0, .12, .16]];
-const wrinkle = (v, t) => .93 + .07 * Math.sin(v * 90 + Math.sin(t * 3) * 2) * .5 + .05 * Math.sin(t * 13 + v * 20) * .5; let ele = null;
-// returns a group whose ears, trunk and tail move; s is the size, 1 is a grown cow elephant
-export function elephant({ s = 1, k = '#6a625b', tusk = false, seed = 1 } = {}, mat) {
-  const E = ele ||= { body: hide(EB, 26, 22, (v, t) => wrinkle(v, t) - .16 * Math.max(0, Math.cos(t)) + .08 * Math.max(0, -Math.cos(t))), head: hide(EH, 18, 20, (v, t) => wrinkle(v, t)), leg: leg(EL, 12, 12, (v, t) => wrinkle(v * .8, t) - (v < .05 ? .1 : 0) - .12 * smooth(1 - v * 4)), seg: skin(4, 10, (v, t) => { const a = lerp(1, .86, v) * (1 + .03 * Math.sin(v * 12)); return [Math.sin(t) * a, -v, Math.cos(t) * a]; }, (v, t) => .9 + .1 * Math.sin(v * 12.5)) };
-  const g = new THREE.Group, r = rng(seed), mesh = (G, p, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(G.done(), mat); m.position.set(x, y, z); m.castShadow = true; p.add(m); return m; }; g.scale.setScalar(s); const G = new Geo; G.addM(E.body, k, at(0, 0, 0)); for (const e of [1, -1]) for (const z of [.72, -.86]) { G.addM(E.leg, k, at(e * .46, 0, z)); for (let i = -1; i <= 1; i++) G.add(SPH, '#cfc2ac', e * .46 + i * .1, .05, z + .27, 0, 0, 0, .045, .05, .025); } mesh(G, g);
-  const tail = new THREE.Group; tail.position.set(0, 2.05, -1.34); g.add(tail); { const T = new Geo; curve(T, bez([0, 0, 0], [0, -.2, -.16], [0, -.7, -.12], [0, -1.1, -.08], 6), .05, .022, k, 6); T.add(SPH, '#1d1a18', 0, -1.18, -.08, 0, 0, 0, .025, .14, .05); mesh(T, tail); }
-  const hd = new THREE.Group; hd.position.set(0, 2.2, 1.42); hd.rotation.x = .12; g.add(hd); { const H = new Geo; H.addM(E.head, k, at(0, 0, 0)); for (const e of [1, -1]) { H.add(SPH, k, e * .2, .44, -.02, 0, 0, 0, .25, .2, .3); H.add(SPH, '#1a1310', e * .4, .02, .3, 0, 0, 0, .025, .034, .04); H.add(SPH, new THREE.Color(k).multiplyScalar(.75), e * .395, .055, .3, 0, 0, 0, .03, .022, .06); H.add(SPH, '#a88474', e * .3, -.02, .5, 0, 0, 0, .12, .16, .08); H.limb([e * .23, -.24, .48], [e * .25, -.38, .62], .075, .06, k, 9); if (tusk) curve(H, bez([e * .24, -.34, .58], [e * .27, -.56, .82], [e * .25, -.6, 1.06], [e * .17, -.46, 1.28], 7), .052, .016, '#f2ead6', 8); } H.add(SPH, k, 0, -.42, .3, .3, 0, 0, .19, .12, .26); mesh(H, hd); }
-  const ears = [1, -1].map(e => { const a = new THREE.Group; a.position.set(e * .43, .12, -.08); hd.add(a); const Q = new Geo, O = [[0, .26], [.2, .42], [.46, .4], [.64, .16], [.66, -.14], [.52, -.44], [.34, -.66], [.16, -.56], [.04, -.3], [0, -.06]], c = [.26, -.04], f = (q, d) => [e * q[0], q[1], -.1 * Math.sin(q[0] * 3) + d]; for (let i = 0; i < O.length; i++) { const u = O[i], v = O[(i + 1) % O.length], w = (q, l) => [lerp(c[0], q[0], l), lerp(c[1], q[1], l)]; for (const [d, n] of [[.025, 1], [-.025, -1]]) { Q.quad(f(w(u, .55), d), f(w(v, .55), d), f(v, d * .4), f(u, d * .4), [e * .2, 0, n], i > 1 && i < 7 ? '#8b766b' : k); Q.quad(f(c, d * 1.2), f(c, d * 1.2), f(w(v, .55), d), f(w(u, .55), d), [e * .2, 0, n], k); } } mesh(Q, a); return a; });
-  // trunk: seven joints, each turning a little more than the last
-  const trunk = []; let P = hd, y = -.16, z = .56; for (let i = 0; i < 8; i++) { const j = new THREE.Group; j.position.set(0, i ? -.235 : y, i ? 0 : z); P.add(j); const T = new Geo, a = lerp(.17, .06, i / 7.5); T.add(E.seg, k, 0, .02, 0, 0, 0, 0, a, .265, a * 1.05); T.add(SPH, k, 0, 0, 0, 0, 0, 0, a * .98); if (i === 7) T.add(SPH, '#a88474', 0, -.24, .02, 0, 0, 0, .05, .03, .055); mesh(T, j); trunk.push(j); P = j; }
-  const tip = new THREE.Object3D; tip.position.y = -.27; P.add(tip); return { g, hd, ears, trunk, tail, tip, t: r() * 9, s };
-}
-// how the trunk is held: hanging to drink, curled to the mouth, or lifted to spray
-const POSE = { drink: [-.28, .05, .08, .1, .1, .12, .1, .1], sip: [-.2, .3, .5, .6, .6, .5, .4, .3], spray: [-1.0, -.42, -.3, -.16, -.12, -.1, -.1, -.1], back: [-1.15, -.55, -.5, -.45, -.35, -.3, -.2, -.1], swing: [-.1, .06, .05, .04, .04, .05, .1, .2] };
-export function moveElephant(e, dt, pose) { e.t += dt; const t = e.t, Q = POSE[pose], k = 1 - Math.exp(-dt * 2.2); e.trunk.forEach((j, i) => { j.rotation.x += (Q[i] + Math.sin(t * 1.3 + i * .5) * .025 - j.rotation.x) * k; j.rotation.z = Math.sin(t * .8 + i * .35) * (pose === 'swing' ? .07 : .03); }); const f = Math.max(0, Math.sin(t * 1.7)) ** 2 * .5; e.ears[0].rotation.y = .5 - f; e.ears[1].rotation.y = -.5 + f; e.tail.rotation.z = Math.sin(t * 2.1) * .22; e.hd.rotation.x = .12 + Math.sin(t * .6) * .04 + (pose === 'drink' ? .1 : pose === 'spray' || pose === 'back' ? -.16 : 0); }
-
 /* ---------- wild boar ---------- */
 const PB = [[-.62, .6, .03, .04, .04], [-.58, .6, .14, .13, .15], [-.42, .58, .2, .18, .22], [-.12, .58, .23, .22, .25], [.18, .61, .235, .26, .27], [.38, .62, .2, .23, .24], [.52, .59, .155, .17, .17], [.66, .54, .12, .12, .12], [.8, .48, .08, .075, .08], [.93, .43, .055, .05, .05], [1.0, .41, .05, .046, .046], [1.01, .41, .01, .01, .01]];
 const PL = [[0, .015, .032, .045], [.05, .01, .028, .036], [.09, 0, .024, .026], [.2, -.01, .027, .032], [.32, 0, .05, .07], [.46, 0, .085, .13], [.56, 0, .05, .08]]; let pig = null;
@@ -103,8 +84,6 @@ export function planWild(W) {
 }
 export function raiseWild(W, G0) {
   const y0 = W.wl, mat = W.mPlain, spot = (b, s, d) => { const x = b.x + b.ux * d - b.uz * s, z = b.z + b.uz * d + b.ux * s; return [x, W.base(x, z), z]; };
-  // walk out from the bank until the water is this deep
-  const wade = (b, s, deep) => { for (let d = 4; d > -26; d -= .5) { const q = spot(b, s, d); if (q[1] < y0 - deep) return q; } return spot(b, s, -5); };
   for (const b of W.wild || []) {
     const G = new THREE.Group, r = rng(Math.abs(b.x * 3 + b.z | 0) + 5), out = Math.atan2(-b.ux, -b.uz); G0.add(G);
     if (b.k === 'deer') { const D = new Geo; for (let i = 0; i < (W.lite ? 6 : 11); i++) { const q = spot(b, (r() - .5) * 30, 3 + r() * 16); deer(D, { x: q[0], y: q[1] + .02, z: q[2], a: out + (r() - .5) * 2.6, stag: i % 4 === 1 }); } const m = new THREE.Mesh(D.done(), mat); m.castShadow = true; G.add(m); W.live.push((dt, p) => { G.visible = Math.hypot(p.x - b.x, p.z - b.z) < 420; }); continue; }
@@ -115,15 +94,32 @@ export function raiseWild(W, G0) {
         for (const o of L) { o.w += dt; if ((o.t -= dt) < 0) { o.t = 3 + Math.random() * 7; o.to = spot(b, clamp(o.s + (Math.random() - .5) * 12, -16, 16), 1 + Math.random() * 13); } const dx = o.to[0] - o.x, dz = o.to[2] - o.z, d = Math.hypot(dx, dz), go = d > .5; o.v += ((go ? Math.min(1.3, d) : 0) - o.v) * Math.min(1, dt * 3); if (go) { const a = Math.atan2(dx, dz); o.h += Math.atan2(Math.sin(a - o.h), Math.cos(a - o.h)) * Math.min(1, dt * 2); } o.x += Math.sin(o.h) * o.v * dt; o.z += Math.cos(o.h) * o.v * dt; const root = o.v < .25 ? .1 + Math.sin(o.w * 3.2) * .07 : 0; o.m.position.set(o.x, Math.max(y0 - .2, W.base(o.x, o.z)) + .02 + Math.abs(Math.sin(o.w * 9)) * .035 * o.v, o.z); o.m.rotation.set(root, o.h, Math.sin(o.w * 9) * .03 * o.v, 'YXZ'); } });
       continue;
     }
-    // elephants: some drink at the edge, some bathe, calves stay near their mothers
-    const plan = b.big ? [[0, .25, 1, 1], [5.4, .35, .94, 0], [2.7, .2, .5, 0], [-6.5, 1.15, 1.04, 1], [-9.6, .6, .55, 0], [11.5, 1.3, .98, 0], [-14.5, .3, .97, 0]] : [[0, .3, 1, 1], [4.6, .25, .52, 0], [-7, 1.1, .96, 0]], TONE = ['#6a625b', '#625b55', '#716960', '#5c5650'], L = [], V = new THREE.Vector3, V2 = new THREE.Vector3;
-    plan.slice(0, W.lite ? 5 : 9).forEach(([s, deep, k, tusk], i) => { const q = wade(b, s, deep), e = elephant({ s: k * 1.12, k: TONE[i % 4], tusk: !!tusk, seed: i + 3 }, mat), a = out + (r() - .5) * 1.1; e.g.position.set(q[0], q[1] + .02, q[2]); e.g.rotation.y = a; G.add(e.g); L.push({ e, a, deep, c: r() * 14, len: 13 + r() * 5, d: 0 }); });
+    // elephants: they come down to drink, go up to graze, one lies in the water, and the calves keep close to their mothers
+    // [along the bank, depth it stands in, size, tusks, what it does, whose calf]
+    const plan = b.big ? [[0, .3, 1.04, 0, 'herd'], [2, .2, .46, 0, 'calf', 0], [5.8, .35, .96, 0, 'herd'], [-7, 1.2, 1.1, 1, 'bath'], [7.4, .2, .4, 0, 'calf', 2], [12.4, .3, .98, 0, 'herd'], [-13.5, .3, .78, 0, 'herd'], [-9.5, .55, .55, 0, 'calf', 3]] : [[0, .3, 1, 0, 'herd'], [1.8, .2, .48, 0, 'calf', 0], [-7, 1.1, 1.06, 1, 'bath']], TONE = ['#7f7871', '#77706a', '#857d74', '#726c67'], L = [], V = new THREE.Vector3, V2 = new THREE.Vector3; waterAt(y0);
+    const edge = (s, deep) => { for (let d = 4; d > -26; d -= .5) if (spot(b, s, d)[1] < y0 - deep) return d; return -5; }, turn = (a, b, k) => a + clamp(Math.atan2(Math.sin(b - a), Math.cos(b - a)), -k, k);
+    plan.slice(0, W.lite ? 6 : 9).forEach(([s, deep, k, tusk, job, mum], i) => { const e = elephant({ s: k * 1.06, tone: job === 'bath' ? '#5f5a56' : TONE[i % 4], tusk: !!tusk, seed: i + 3, lite: W.lite }), up = job === 'herd' && i % 2, q = spot(b, s, up ? 9 + r() * 4 : edge(s, deep)); e.g.position.set(q[0], q[1], q[2]); e.h = up ? r() * 6 : out + (r() - .5) * .8; G.add(e.g); L.push({ e, s, deep, job, mum, st: up ? 'graze' : 'drink', c: r() * 9, left: 8 + r() * 14, x: q[0], z: q[2], to: q, look: e.h, d: 1 + r() * 3, v: 0 }); });
+    const act = (o, dt) => {
+      const e = o.e, bath = o.job === 'bath'; o.c += dt; o.left -= dt; let top = .92 * e.s, pose = 'hang';
+      if (o.job === 'calf') { const m = L[o.mum], h = m.e.h, side = (o.x - m.x) * Math.cos(h) - (o.z - m.z) * Math.sin(h) < 0 ? -1 : 1, w = 1.55 * m.e.s, f = m.v > .2 ? -.5 : .5; o.to = [m.x + Math.cos(h) * side * w + Math.sin(h) * f, 0, m.z - Math.sin(h) * side * w + Math.cos(h) * f]; o.look = h + (m.v > .2 ? 0 : side * -.35 + Math.sin(o.c * .13) * .6); top = 1.7 * e.s + m.v * .3; const c = o.c % 17; pose = c < 4 ? 'wave' : c < 7 ? 'reach' : c < 11 && m.st === 'drink' ? 'drink' : c < 13 && m.st === 'drink' ? 'sip' : 'hang'; }
+      else if (bath) { const c = o.c % 26; pose = c < 5 ? 'hang' : c < 8 ? 'drink' : c < 11.5 ? 'back' : c < 14 ? 'wave' : c < 17 ? 'spray' : 'hang'; e.lean += ((c > 18 && c < 25 ? .62 * Math.sin((c - 18) / 7 * Math.PI) : 0) - e.lean) * Math.min(1, dt * 1.6); }
+      else {
+        if (o.left < 0) { const down = o.st === 'graze', s = o.s + (r() - .5) * 2.4; o.st = down ? 'drink' : 'graze'; o.to = spot(b, s, down ? edge(s, o.deep) : 6 + r() * 9); o.look = down ? out + (r() - .5) * .7 : out + 1.2 + r() * 3.6; o.left = (down ? 18 : 15) + r() * 14; o.c = 0; }
+        const c = o.c % 9.5; pose = o.st === 'drink' ? c < 3.4 ? 'drink' : c < 5.8 ? 'sip' : c < 8 && o.left < 8 ? 'back' : 'drink' : c < 3.6 ? 'pick' : c < 5.4 ? 'sip' : 'hang';
+      }
+      // walking: turn first, then go; slow down on arriving
+      const dx = o.to[0] - o.x, dz = o.to[2] - o.z, d = Math.hypot(dx, dz), go = d > (o.v > .1 ? .35 : .9), a = Math.atan2(dx, dz), off = Math.abs(Math.atan2(Math.sin(a - e.h), Math.cos(a - e.h))), want = go ? Math.min(top, .3 + d * .5) * clamp(1.5 - off, .12, 1) : 0; o.v += (want - o.v) * Math.min(1, dt * 1.8); const was = e.h; e.h = turn(e.h, go ? a : o.look, dt * (o.job === 'calf' ? 1.3 : .55) * (go ? 1 : .6)); e.turn = clamp((e.h - was) / dt * .5, -.4, .4); const spin = Math.abs(e.h - was) / dt * .5; if (go) pose = o.job === 'calf' && Math.sin(o.c) > .5 ? 'wave' : 'hang';
+      o.x += Math.sin(e.h) * o.v * dt; o.z += Math.cos(e.h) * o.v * dt;
+      // nobody walks through anybody: the smaller one steps aside (each is two circles, shoulder and hip)
+      for (const q of L) if (q !== o && q.e.s > e.s) for (const i of [.75, -.75]) for (const j of [.75, -.75]) { const ax = o.x + Math.sin(e.h) * i * e.s - q.x - Math.sin(q.e.h) * j * q.e.s, az = o.z + Math.cos(e.h) * i * e.s - q.z - Math.cos(q.e.h) * j * q.e.s, l = Math.hypot(ax, az) || .01, k = .72 * (e.s + q.e.s) - l; if (k > 0) { const w = Math.min(k, dt * 2.2); o.x += ax / l * w; o.z += az / l * w; } }
+      const f = .85 * e.s, y = (x, z) => W.base(x, z), y1 = y(o.x + Math.sin(e.h) * f, o.z + Math.cos(e.h) * f), y2 = y(o.x - Math.sin(e.h) * f, o.z - Math.cos(e.h) * f); e.g.position.set(o.x, Math.max((y1 + y2) / 2, y0 - 1.7 * e.s) - .02 - Math.abs(e.lean) * .5, o.z); e.g.rotation.set(-Math.atan2(y1 - y2, 2 * f) * .8, e.h, 0, 'YXZ'); moveElephant(e, dt, pose, Math.max(o.v, spin * .7)); o.pose = pose; return pose;
+    };
     W.live.push((dt, p, spray, splash) => {
-      const far = Math.hypot(p.x - b.x, p.z - b.z); G.visible = far < 700; if (far > 330) return;
+      const far = Math.hypot(p.x - b.x, p.z - b.z); G.visible = far < 700; if (far > 330) return; dt = Math.min(dt, .08);
       for (const o of L) {
-        o.c = (o.c + dt) % o.len; const t = o.c, bath = o.deep > .9, pose = t < 3.2 ? 'drink' : t < 4.6 ? 'sip' : t < 7.4 ? 'drink' : t < 10 ? (bath || o.e.s > .8 ? (Math.floor(o.a * 10) % 2 && !bath ? 'spray' : 'back') : 'swing') : 'swing'; moveElephant(o.e, dt, pose); o.e.g.rotation.y = o.a + Math.sin(o.e.t * .23) * .07; o.e.g.rotation.z = Math.sin(o.e.t * .5) * .008;
-        if (far < 190 && t > 8 && t < 9.7 && (pose === 'back' || pose === 'spray')) { o.e.tip.getWorldPosition(V); o.e.trunk[6].getWorldPosition(V2); V2.subVectors(V, V2).normalize(); for (let i = 0; i < 3; i++) { const v = 4.5 + Math.random() * 2.5, j = () => (Math.random() - .5) * 1.5; spray.L.push({ x: V.x, y: V.y, z: V.z, vx: V2.x * v + j(), vy: V2.y * v + 1 + j(), vz: V2.z * v + j(), s: .03 + Math.random() * .05, t: 0, end: y0 - .05 }); } spray.trim(); }
-        if (far < 190 && bath && (o.d -= dt) < 0) { o.d = 2.6 + Math.random() * 4; const h = o.e.g.rotation.y, q = o.e.g.position, e = Math.random() < .5 ? 1.2 : -1.2; spray.splash(q.x + Math.sin(h) * 1.4 + Math.cos(h) * e, y0, q.z + Math.cos(h) * 1.4 - Math.sin(h) * e, .35); if (far < 90) splash?.(.25); }
+        const was = o.pose, pose = act(o, dt); if (pose !== was) o.hold = 0; o.hold = (o.hold || 0) + dt;
+        if (far < 190 && o.hold > 1.3 && o.hold < 3 && (pose === 'back' || pose === 'spray')) { o.e.tip.getWorldPosition(V); o.e.J.t7.getWorldPosition(V2); V2.subVectors(V, V2).normalize(); for (let i = 0; i < 3; i++) { const v = 4 + Math.random() * 2.2, j = () => (Math.random() - .5) * 1.3; spray.L.push({ x: V.x, y: V.y, z: V.z, vx: V2.x * v + j(), vy: V2.y * v + .8 + j(), vz: V2.z * v + j(), s: .025 + Math.random() * .045, t: 0, end: y0 - .05 }); } spray.trim(); }
+        const g = o.e.g.position, wading = g.y < y0 - .12 && (o.v > .25 || o.job === 'bath'); if (far < 190 && wading && (o.d -= dt) < 0) { const roll = o.e.lean > .2; o.d = roll ? .7 : o.job === 'bath' ? 2.4 + Math.random() * 3 : .75; const e = Math.random() < .5 ? .5 : -.5, h = o.e.h, f = Math.random() < .5 ? .7 : -.9; spray.splash(g.x + Math.sin(h) * f + Math.cos(h) * e, y0, g.z + Math.cos(h) * f - Math.sin(h) * e, roll ? .5 : .2); if (far < 90) splash?.(roll ? .3 : .12); }
       }
     });
   }

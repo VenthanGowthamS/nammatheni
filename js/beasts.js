@@ -1,0 +1,34 @@
+// Three wild animals of these hills: the gaur, the Nilgiri tahr and the bonnet macaque. They face +z with the feet at y = 0.
+import * as THREE from 'three';
+import { SPH, CONE } from './kit.js';
+import { hide, leg, bez, curve } from './animals.js';
+
+const placer = (G, x, y, z, a, s) => { const W = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, a, 0)), new THREE.Vector3(s, s, s)); return { pt: (g, c, X, Y, Z, rx = 0, ry = 0, rz = 0, sx = 1, sy = sx, sz = sx) => G.addM(g, c, W.clone().multiply(new THREE.Matrix4().compose(new THREE.Vector3(X, Y, Z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz)))), q: (X, Y, Z) => new THREE.Vector3(X, Y, Z).applyMatrix4(W).toArray() }; };
+const shape = {};
+
+// rows: [along, up, half width, height above, depth below]
+const GB = [[-1.2, 1.16, .03, .05, .05], [-1.14, 1.16, .2, .19, .24], [-.9, 1.15, .33, .27, .36], [-.5, 1.12, .38, .33, .42], [-.05, 1.12, .4, .43, .46], [.35, 1.18, .37, .52, .5], [.65, 1.23, .28, .43, .48], [.9, 1.26, .2, .28, .4], [1.1, 1.27, .16, .2, .28], [1.2, 1.27, .05, .08, .1]];
+const GH = [[-.12, 0, .08, .08, .08], [-.02, .01, .16, .14, .16], [.14, 0, .165, .13, .17], [.32, -.02, .125, .1, .13], [.48, -.03, .105, .08, .1], [.6, -.04, .088, .065, .08], [.635, -.04, .03, .02, .03]];
+const GL = [[0, .02, .062, .078], [.08, .015, .056, .066], [.11, 0, .046, .048], [.22, -.01, .048, .055], [.3, 0, .042, .046], [.46, 0, .046, .052], [.54, .01, .064, .072], [.66, 0, .072, .088], [.86, -.01, .1, .145], [1.08, -.02, .13, .21], [1.2, -.02, .07, .13]];
+export function gaur(G, { x = 0, y = 0, z = 0, a = 0, s = 1, k = '#2f211a', graze = false } = {}) {
+  const P = shape.g ||= { b: hide(GB, 26, 16, (v, t) => .95 + .18 * Math.max(0, -Math.cos(t)) + .1 * Math.sin(v * 40 + t * 9) * .4), h: hide(GH, 12, 10, v => v > .82 ? 1.9 : 1 + (1 - v) * .5), l: leg(GL, 12, 8, v => v < .07 ? .4 : 1), w: leg(GL.slice(1, 7).map(r => [r[0], r[1], r[2] * 1.07, r[3] * 1.07]), 6, 8) }, { pt, q } = placer(G, x, y, z, a, s), [hy, hz, rx] = graze ? [.72, 1.42, 1.15] : [1.34, 1.24, .55];
+  pt(P.b, k, 0, 0, 0); G.limb(q(0, 1.25, .95), q(0, hy, hz), .2 * s, .15 * s, k, 9); pt(P.h, k, 0, hy, hz, rx); const m = new THREE.Matrix4().compose(new THREE.Vector3(0, hy, hz), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(1, 1, 1)), h = (X, Y, Z) => q(...new THREE.Vector3(X, Y, Z).applyMatrix4(m).toArray()); G.add(SPH, '#8f8064', ...h(0, .12, .04), 0, 0, 0, .1 * s, .05 * s, .09 * s);
+  for (const e of [1, -1]) { curve(G, bez(h(e * .1, .12, .0), h(e * .42, .1, -.02), h(e * .5, .4, .02), h(e * .27, .52, .1), 7), .055 * s, .014 * s, '#c4ab6c', 7, '#1c1613'); G.limb(h(e * .14, .04, -.02), h(e * .36, 0, -.05), .05 * s, .02 * s, k, 6); G.add(SPH, '#0c0908', ...h(e * .13, .03, .2), 0, 0, 0, .02 * s); for (const zz of [.62, -.82]) { pt(P.l, k, e * .2, 0, zz); pt(P.w, '#e6dcc6', e * .2, 0, zz); } }
+  G.limb(q(0, 1.25, -1.17), q(0, .7, -1.25), .03 * s, .014 * s, k, 5); G.add(SPH, '#15100d', ...q(0, .62, -1.25), 0, 0, 0, .04 * s, .1 * s, .04 * s); return G;
+}
+
+const TB = [[-.6, .72, .02, .03, .03], [-.55, .72, .12, .1, .13], [-.35, .7, .17, .14, .2], [0, .7, .185, .15, .22], [.3, .74, .18, .18, .23], [.46, .82, .13, .16, .2], [.58, .95, .09, .11, .13], [.66, 1.04, .06, .07, .08], [.68, 1.05, .02, .02, .02]];
+const TL = [[0, .01, .03, .042], [.05, .005, .026, .032], [.09, 0, .022, .024], [.24, 0, .024, .027], [.32, 0, .032, .036], [.46, 0, .045, .062], [.62, 0, .07, .105], [.72, 0, .04, .06]], TH = [[-.09, 0, .03, .03, .03], [-.03, .005, .068, .06, .06], [.06, 0, .06, .052, .056], [.16, -.01, .042, .034, .038], [.24, -.02, .032, .024, .028], [.26, -.02, .005, .005, .005]];
+export function tahr(G, { x = 0, y = 0, z = 0, a = 0, s = 1, buck = false, graze = false } = {}) {
+  const P = shape.t ||= { b: hide(TB, 22, 12, (v, t) => 1 + .25 * Math.max(0, Math.cos(t)) - .08 * Math.sin(v * 50 + t * 6)), l: leg(TL, 9, 6, v => v < .08 ? .35 : 1), h: hide(TH, 10, 9) }, { pt, q } = placer(G, x, y, z, a, s), k = buck ? '#4b3627' : '#8a7861', [hy, hz, rx] = graze ? [.3, .92, 1.1] : [1.1, .72, .4];
+  pt(P.b, k, 0, 0, 0); if (graze) G.limb(q(0, .86, .46), q(0, hy + .05, hz - .03), .1 * s, .055 * s, k, 7); pt(P.h, k, 0, hy, hz, rx); if (buck) pt(SPH, '#7d684f', 0, .775, -.12, 0, 0, 0, .165, .085, .26); const m = new THREE.Matrix4().compose(new THREE.Vector3(0, hy, hz), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, 0)), new THREE.Vector3(1, 1, 1)), h = (X, Y, Z) => q(...new THREE.Vector3(X, Y, Z).applyMatrix4(m).toArray()), l = buck ? 1 : .72;
+  for (const e of [1, -1]) { curve(G, bez(h(e * .03, .05, 0), h(e * .05, .05 + .2 * l, 0), h(e * .09, .05 + .22 * l, -.15 * l), h(e * .11, .05 + .06 * l, -.24 * l), 7), .028 * s, .008 * s, '#3b342d', 6); pt(SPH, k, e * .09, hy + .02, hz - .05, 0, 0, -e * .6, .05, .018, .03); G.add(SPH, '#0d0a08', ...h(e * .055, .02, .06), 0, 0, 0, .012 * s); for (const zz of [.33, -.42]) pt(P.l, k, e * .1, 0, zz); } G.limb(q(0, .78, -.58), q(0, .66, -.68), .03 * s, .012 * s, k, 5); return G;
+}
+
+// a bonnet macaque sitting, about half a metre tall
+export function monkey(G, { x = 0, y = 0, z = 0, a = 0, s = 1, down = true, eat = false } = {}) {
+  const { pt, q } = placer(G, x, y, z, a, s), k = '#8d7d62', d = '#6f6049', f = '#d79f8c', w = '#d9cdb4', lim = (u, v, r0, r1, c = k) => G.limb(q(...u), q(...v), r0 * s, r1 * s, c, 6); lim([0, .06, -.03], [0, .3, .02], .1, .075); pt(SPH, k, 0, .09, -.03, 0, 0, 0, .12, .1, .11); pt(SPH, w, 0, .18, .045, .2, 0, 0, .062, .12, .045); pt(SPH, k, 0, .31, .02, 0, 0, 0, .088, .06, .066);
+  pt(SPH, k, 0, .42, .04, 0, 0, 0, .066, .068, .068); pt(SPH, f, 0, .408, .083, 0, 0, 0, .044, .05, .036); pt(SPH, f, 0, .388, .112, 0, 0, 0, .028, .022, .026); pt(SPH, d, 0, .468, .03, .25, 0, 0, .05, .032, .056); pt(SPH, '#4f4435', 0, .492, .038, .2, 0, 0, .03, .014, .036); for (const e of [1, -1]) { pt(SPH, f, e * .068, .425, .03, 0, 0, 0, .01, .02, .016); pt(SPH, '#120c08', e * .018, .418, .117, 0, 0, 0, .0065); const kn = [e * .12, .16, .13], ha = eat && e > 0 ? [.03, .34, .13] : [e * .1, .19, .16]; lim([e * .07, .07, .02], kn, .055, .036); pt(SPH, k, ...kn, 0, 0, 0, .037); pt(SPH, k, e * .085, .315, .02, 0, 0, 0, .042, .038, .04); pt(SPH, k, e * .13, .22, .07, 0, 0, 0, .028); lim(kn, [e * .08, .015, .1], .033, .02, d); pt(SPH, d, e * .08, .014, .135, 0, 0, 0, .02, .013, .045); lim([e * .08, .31, .02], [e * .13, .22, .07], .034, .026); lim([e * .13, .22, .07], ha, .025, .018, d); pt(SPH, d, ...ha, 0, 0, 0, .02); } if (eat) pt(SPH, '#f0c53a', .02, .36, .145, 0, 0, .5, .016, .034, .016);
+  const T = down ? bez([0, .04, -.11], [0, 0, -.22], [.03, -.22, -.2], [.05, -.46, -.17], 6) : bez([0, .04, -.11], [0, .03, -.3], [.14, .02, -.4], [.32, .03, -.36], 6); curve(G, T.map(u => q(...u)), .016 * s, .009 * s, d, 5); return G;
+}
+

@@ -60,11 +60,19 @@ Made with Claude, OpenStreetMap, Three.js and ElevenLabs.
 | Bus conductor voice | [ElevenLabs](https://elevenlabs.io), voice "Suri" |
 | "Dishyum!" and the wall crash | [ElevenLabs](https://elevenlabs.io), voice "Sandy" and sound effects |
 | Bus stand, tea and parotta calls | [ElevenLabs](https://elevenlabs.io), voice "Sandy" |
-| Flower and fruit sellers | [ElevenLabs](https://elevenlabs.io), voice "Mangai" |
+| Flower and fruit sellers, tea and cardamom pickers | [ElevenLabs](https://elevenlabs.io), voice "Mangai" |
+| Waiter in the parotta shops | [ElevenLabs](https://elevenlabs.io), voices "Suri" and "Sandy" |
+| Poojari and the chants | [ElevenLabs](https://elevenlabs.io), voice "Shishyan" |
+| Boatman on the lake | [ElevenLabs](https://elevenlabs.io), voice "Hari Pravin" |
+| Railway announcement | [ElevenLabs](https://elevenlabs.io), voice "Vanishree" |
+| Vegetable, tender coconut and kulfi sellers | [ElevenLabs](https://elevenlabs.io), voices "Yazhini", "Sandy" and "Rajan" |
+| Waterfalls, lake, elephants, tea hills, crowds, conch, claps and pouring | [ElevenLabs](https://elevenlabs.io) sound effects |
+| Temple music | Nadaswaram and thavil at the Nallur festival, a [field recording on the Internet Archive](https://archive.org/details/aporee_19627_22799), public domain; shortened and looped |
 | Kothu parotta beat, bus stand and temple bell | [ElevenLabs](https://elevenlabs.io) sound effects; the beat is arranged from recorded strokes |
 | Music: "Naraina", "Vadodora", "Jalandhar" | [Kevin MacLeod](https://incompetech.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), re-encoded |
 | Roads and places | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
 | 3D drawing | [three.js](https://threejs.org) |
+| Player's idea | The bus that goes over the edge at Bodimettu. Thank you! |
 | Inspired by | [HYD Overdrive](https://hydoverdrive.in) by Gadiyaram Satya Srivatsav, and [Pune Metro](https://metro-sim.unmesh.dev) |
 
 Streets, rivers and buildings: © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright), under the ODbL. Hills: Terrain Tiles. 3D: [three.js](https://threejs.org). Most houses, the shops, the schools and the bus routes are imagined, and the landmarks are simplified.

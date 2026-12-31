@@ -22,7 +22,7 @@ export class World {
     this.D = D; this.T = T; this.U = U; this.group = new THREE.Group(); this.id = D.id;
     const n = D.nodes.length / 3; this.nx = new Float32Array(n); this.nz = new Float32Array(n); this.ny = new Float32Array(n);
     for (let i = 0; i < n; i++) { this.nx[i] = D.nodes[i * 3] / 10; this.nz[i] = D.nodes[i * 3 + 1] / 10; this.ny[i] = D.nodes[i * 3 + 2] / 10; }
-    this.ways = D.ways.map(([c, name, one, p], id) => ({ id, c, name, one, p, hw: WIDTH[c] / 2, rank: RANK[c], fence: c === 'dam' && name.endsWith('top') || D.id === 'ghat' && c === 'trunk' && name.startsWith('Bodimettu') }));
+    this.ways = D.ways.map(([c, name, one, p], id) => ({ id, c, name, one, p, hw: WIDTH[c] / 2, rank: RANK[c], yard: /Bus Stand$/.test(name), fence: c === 'dam' && name.endsWith('top') || D.id === 'ghat' && c === 'trunk' && name.startsWith('Bodimettu') }));
     // the roads at the south end of the Vaigai dam come down to meet the top of the wall
     if (D.id === 'dam' && D.crest) { const C = D.crest.slice(134), top = D.wl + 4, on = new Set(this.ways.filter(w => w.c === 'dam').flatMap(w => w.p)); for (let i = 0; i < n; i++) if (!on.has(i)) { let d = 1e9; for (const c of C) d = Math.min(d, Math.hypot(this.nx[i] - c[0], this.nz[i] - c[1])); if (d < 140) this.ny[i] = lerp(top, this.ny[i], smooth((d - 28) / 112)); if (d < 14) (this.dup ||= new Set).add(i); } }
     this.adj = Array.from({ length: n }, () => []); this.segs = []; this.hash = new Map(); this.solid = new Map(); this.rhash = new Map(); this.lhash = new Map(); this.boat = !!D.wall; // a lake area: boats only, lanes instead of roads
@@ -48,7 +48,7 @@ export class World {
     return ((h[k] * (1 - a) + h[k + 1] * a) * (1 - b) + (h[k + g.nx] * (1 - a) + h[k + g.nx + 1] * a) * b) / 10;
   }
   lane(x, z) { return this.road(x, z, 0, this.lhash); }
-  afloat(x, z) { if (!this.boat) return this.downstream(x, z) < -5 && this.inLake(x, z) && this.ground(x, z) < this.wl - .3; return this.wl - this.base(x, z) > .55 && this.downstream(x, z) < 0; }
+  afloat(x, z) { if (!this.boat && !this.D.crest) return false; if (!this.boat) return this.downstream(x, z) < -5 && this.inLake(x, z) && this.ground(x, z) < this.wl - .3; return this.wl - this.base(x, z) > .55 && this.downstream(x, z) < 0; }
   road(x, z, minRank = 0, hash = this.hash) {
     const L = hash.get(this.key(x, z)); if (!L) return null; let best = null, bd = 1e9, bt = 0, bo = 0;
     for (const s of L) { if (s.w.rank < minRank) continue; const px = x - s.ax, pz = z - s.az, t = clamp((px * s.dx + pz * s.dz) / s.l2, 0, 1), ex = px - s.dx * t, ez = pz - s.dz * t, d = Math.sqrt(ex * ex + ez * ez), o = d - s.w.hw; if (o < bd) { bd = o; best = s; bt = t; bo = d; } }
@@ -86,7 +86,7 @@ export class World {
     for (const q of this.pads) { const o = this.padOut(q, x, z); if (o < 22) h = lerp(q.y, h, smooth((o - 8) / 14)); }
     for (const q of this.cuts) { const o = this.padOut(q, x, z); if (o < 6) { const a = clamp(((x - q.x) * q.ux + (z - q.z) * q.uz + q.a) / (2 * q.a), 0, 1), y = lerp(q.y0, q.y1, a) - .5; h = Math.min(h, lerp(y, h, smooth(o / 6))); } }
     const S = this.spill; if (S) { const a = (x - S.x) * S.ux + (z - S.z) * S.uz, n = (x - S.x) * S.nx + (z - S.z) * S.nz; if (Math.abs(a) < S.half + 60 && n < -4 && n > -150) { const k = smooth((S.half + 60 - Math.abs(a)) / 45) * smooth((150 + n) / 60); h = lerp(h, this.wl - 5, k); if (n < -5 && n > -40 && Math.abs(a) < S.half + 12) return full ? { h, r: null, rv: null } : h; } if (Math.abs(a) < S.half + 40 && n > 4 && n < 130) { const k = smooth((S.half + 25 - Math.abs(a)) / 25) * smooth((130 - n) / 70); const low = lerp(h, S.low - 1, k); if (k > .05 && n < 34) return full ? { h: low, r: null, rv } : low; h = low; } }
-    const r = this.road(x, z); if (r) { const dam = r.w.c === 'dam', k = rv && rv.o < 0 ? Math.max(smooth(-rv.o / 4), smooth((r.o - FLAT) / 14)) : smooth((r.o - FLAT) / (dam ? 30 : 14)); h = lerp(r.y - .22, h, k); }
+    const r = this.road(x, z); if (r && !(r.w.yard && this.pads.some(q => this.padOut(q, x, z) < 6))) { const dam = r.w.c === 'dam', k = rv && rv.o < 0 ? Math.max(smooth(-rv.o / 4), smooth((r.o - FLAT) / 14)) : smooth((r.o - FLAT) / (dam ? 30 : 14)); h = lerp(r.y - .22, h, k); }
     if (this.bore) h = this.bore(x, z, h);
     return full ? { h, r, rv } : h;
   }
@@ -94,7 +94,20 @@ export class World {
   // a floor, or a slope from y0 to y1 along (ux,uz)
   addDeck(x, z, w, d, ux, uz, y0, y1 = y0) { const o = { x, z, a: w / 2, b: d / 2, ux, uz, y0, y1 }, r = Math.hypot(w, d) / 2 + 1; this.each(x - r, z - r, x + r, z + r, k => { let L = this.dh.get(k); if (!L) this.dh.set(k, L = []); L.push(o); }); return o; }
   // the highest thing to stand on that is not above y
-  floor(x, z, y) { let h = !this.boat ? this.drive(x, z).y : this.ground(x, z); for (const o of this.dh.get(this.key(x, z)) || []) { const dx = x - o.x, dz = z - o.z, a = dx * o.ux + dz * o.uz; if (Math.abs(a) > o.a || Math.abs(-dx * o.uz + dz * o.ux) > o.b) continue; const q = lerp(o.y0, o.y1, (a + o.a) / (2 * o.a)); if (q <= y && q > h) h = q; } return h; }
+  // the ground as it is drawn: flat pieces between points, a little above or below the true height
+  turf(x, z) {
+    const s = CELL, i = Math.floor(x / s), j = Math.floor(z / s), k = i + ',' + j; let q = this.turfs?.get(k); if (!q) { if (!this.turfs || this.turfs.size > 400) this.turfs = new Map; const g = (a, b) => this.ground((i + a) * s, (j + b) * s); this.turfs.set(k, q = [g(0, 0), g(1, 0), g(0, 1), g(1, 1)]); }
+    const u = x / s - i, v = z / s - j; return u + v < 1 ? q[0] + (q[1] - q[0]) * u + (q[2] - q[0]) * v : q[3] + (q[2] - q[3]) * (1 - u) + (q[1] - q[3]) * (1 - v);
+  }
+  // every low floor, step and slab that is drawn near here can be walked on
+  treads(x, z, R = 45) {
+    const done = this.trod ||= new Set, p = new THREE.Vector3, v = new THREE.Vector3; this.group.traverse(o => {
+      const L = o.geometry?.userData.tops; if (!L || o.isInstancedMesh) return; const F = o.userData.trod ||= new Uint8Array(L.length / 7); let m = null;
+      for (let i = 0, n = 0; i < L.length; i += 7, n++) { if (F[n]) continue; if (!m) { o.updateWorldMatrix(true, false); m = o.matrixWorld; } p.set(L[i], L[i + 1], L[i + 2]).applyMatrix4(m); if (Math.abs(p.x - x) > R + L[i + 3] / 2 || Math.abs(p.z - z) > R + L[i + 3] / 2) continue; F[n] = 1;
+        v.set(L[i + 5], 0, L[i + 6]).transformDirection(m); const s = m.getMaxScaleOnAxis(), w = L[i + 3] * s, d = L[i + 4] * s, key = [p.x, p.y, p.z, w].map(e => e.toFixed(1)).join(); if (Math.abs(v.y) > .01 || done.has(key)) continue; let lo = 9, hi = -9; const cap = w * d > 12 ? 1 : .5; for (const [a, b] of [[0, 0], [.48, .48], [.48, -.48], [-.48, .48], [-.48, -.48]]) { const X = p.x + v.x * w * a - v.z * d * b, Z = p.z + v.z * w * a + v.x * d * b, q = p.y - Math.max(this.drive(X, Z).y, this.turf(X, Z)); lo = Math.min(lo, q); hi = Math.max(hi, q); if (lo > cap) break; }
+        if (lo > cap || hi < .02) continue; done.add(key); this.addDeck(p.x, p.z, w, d, v.x, v.z, p.y); } });
+  }
+  floor(x, z, y) { let h = !this.boat ? Math.max(this.drive(x, z).y, this.turf(x, z)) : this.ground(x, z); for (const s of this.hash.get(this.key(x, z)) || []) { if (s.w.c === 'boat') continue; const t = clamp(((x - s.ax) * s.dx + (z - s.az) * s.dz) / s.l2, 0, 1), q = s.ay + s.dy * t + .06; if (q > h && q <= y && Math.hypot(x - s.ax - s.dx * t, z - s.az - s.dz * t) < s.w.hw) h = q; } for (const o of this.dh.get(this.key(x, z)) || []) { const dx = x - o.x, dz = z - o.z, a = dx * o.ux + dz * o.uz; if (Math.abs(a) > o.a || Math.abs(-dx * o.uz + dz * o.ux) > o.b) continue; const q = lerp(o.y0, o.y1, (a + o.a) / (2 * o.a)); if (q <= y && q > h) h = q; } return h; }
   inLake(x, z) { const P = this.D.water?.[0]; if (!P) return false; let c = false; for (let i = 0, j = P.length - 1; i < P.length; j = i++) if (P[i][1] > z !== P[j][1] > z && x < (P[j][0] - P[i][0]) * (z - P[i][1]) / (P[j][1] - P[i][1]) + P[i][0]) c = !c; return c; }
   // height of the water surface here, or null on dry land
   wet(x, z) { const g = this.ground(x, z); if (this.wl != null && g < this.wl && this.downstream(x, z) < (this.boat ? 0 : -3) && (this.boat || this.inLake(x, z))) return this.wl; const v = this.river(x, z); if (v && v.o < 2 && v.y > g) return v.y; return null; }
@@ -115,6 +128,10 @@ export class World {
     this.mRoadA = new THREE.MeshLambertMaterial({ map: t.roadA, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
     this.mRoadB = new THREE.MeshLambertMaterial({ map: t.roadB, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -1 });
     this.mBuild = new THREE.MeshLambertMaterial({ vertexColors: true, map: t.facade, emissiveMap: t.glow, emissive: 0xffffff, emissiveIntensity: 0 });
+    this.mBuild.onBeforeCompile = s => { // years of rain and dust on upright faces, gone far away
+      s.uniforms.grime = { value: t.grime }; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vGr;').replace('#include <begin_vertex>', '#include <begin_vertex>\n{vec3 q=(modelMatrix*vec4(position,1.)).xyz,n=normalize(mat3(modelMatrix)*normal);vGr=vec3(dot(q.xz,vec2(-n.z,n.x))/6.,q.y/7.,1.-abs(n.y));}');
+      s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vGr;uniform sampler2D grime;').replace('#include <color_fragment>', '#include <color_fragment>\n{float k=vGr.z;\n#ifdef USE_FOG\nk*=smoothstep(160.,40.,vFogDepth);\n#endif\nif(k>.02)diffuseColor.rgb*=mix(vec3(1.),texture2D(grime,vGr.xy).rgb,k*.9);}');
+    };
     this.mSign = new THREE.MeshLambertMaterial({ map: t.signs, emissive: 0xffffff, emissiveMap: t.signs, emissiveIntensity: .1 });
     this.mPlain = new THREE.MeshLambertMaterial({ vertexColors: true, side: THREE.DoubleSide });
     this.roads(); this.coarse(); this.farHills(); this.water(); this.flora();
@@ -148,14 +165,16 @@ export class World {
   tint(x, z, h, slope, r, rv, out) {
     const n = Math.sin(x * .011 + 3) * Math.cos(z * .013) + .5 * Math.sin(x * .037 + z * .029); let c;
     if (this.id === 'munnar') { const t = shola(x, z) ? 0 : 1; c = out.copy(col('#2f5a2a')).lerp(col(n > .3 ? '#74a53c' : '#689a38'), t); if (slope > .85) c.lerp(col('#4a6a34'), clamp((slope - .85) * 2, 0, .9)); }
-    else if (this.id === 'suruli') { const e = clamp((h - 28) / 110, 0, 1); c = out.copy(col('#8f9a4a')).lerp(col('#3a6a2c'), smooth(e * 1.7 + n * .25)); if (slope > .8) c.lerp(col('#75685a'), clamp((slope - .8) * 1.5, 0, .8)); }
-    else if (this.estateAt?.(x, z) === 'tea') { c = out.copy(col(n > .3 ? '#74a53c' : '#689a38')); if (slope > .85) c.lerp(col('#4a6a34'), clamp((slope - .85) * 2, 0, .9)); if (r) c.lerp(col('#8f7c5e'), smooth((8 - r.o) / 5) * .85); return c; }
-    else if (this.id === 'ghat') { const e = clamp((h - 60) / 500, 0, 1); c = out.copy(col('#8d8350')).lerp(col('#3f6b2c'), smooth(e * 1.6 + n * .25)); if (slope > .75) c.lerp(col('#7c6a58'), clamp((slope - .75) * 1.6, 0, .85)); }
-    else if (this.boat) { c = out.copy(col('#86a045')).lerp(col('#3d6a2c'), smooth((h - this.wl - 5) / 45 + n * .3)); if (slope > .8) c.lerp(col('#6f6250'), clamp((slope - .8) * 1.3, 0, .7)); if (h < this.wl + 2.6 && this.downstream(x, z) < 0) c.lerp(col('#a3683f'), .85 * smooth((this.wl + 2.9 - h) / 1.6)); return c; }
+    else if (this.id === 'suruli') { let e = clamp((h - 28) / 110, 0, 1); if (this.suruli) e = Math.max(e, .8 * (1 - smooth((Math.hypot(x - this.suruli.f[0], z - this.suruli.f[1]) - 60) / 190))); c = out.copy(col('#8f9a4a')).lerp(col('#3a6a2c'), smooth(e * 1.7 + n * .25)); if (slope > .8) c.lerp(col('#75685a'), clamp((slope - .8) * 1.5, 0, .8)); }
+    else if (this.estateAt?.(x, z) === 'tea') { c = out.copy(col(n > .3 ? '#74a53c' : '#689a38')); if (slope > .85) c.lerp(col('#4a6a34'), clamp((slope - .85) * 2, 0, .9)); if (r) c.lerp(col('#8a7a50'), smooth((5 - r.o) / 4) * .75); return c; }
+    else if (this.id === 'ghat') { const e = clamp((h - 60) / 500, 0, 1); c = out.copy(col('#8d8350')).lerp(col('#3f6b2c'), smooth(e * 1.6 + n * .25)); if (slope > .75) c.lerp(col('#7c6a58'), clamp((slope - .75) * 1.6, 0, .85) * (.62 + .38 * Math.sin(x * .09 + z * .05) * Math.sin(z * .08 - x * .04))); }
+    else if (this.boat) { c = out.copy(col('#86a045')).lerp(col('#3d6a2c'), smooth((h - this.wl - 5) / 45 + n * .3)); if (slope > .8) c.lerp(col('#6f6250'), clamp((slope - .8) * 1.3, 0, .7)); { const w = smooth((h - this.wl - 8) / 22), k = Math.sin(x * .083 + Math.sin(z * .05) * 2) * Math.sin(z * .091 + Math.cos(x * .043) * 2) + .6 * Math.sin(x * .29 + z * .17) * Math.cos(z * .31 - x * .13); c.lerp(col('#23491f'), w * clamp(.42 + k * .45, 0, .85)); } if (h < this.wl + 2.6 && this.downstream(x, z) < 0) c.lerp(col('#a3683f'), .85 * smooth((this.wl + 2.9 - h) / 1.6)); return c; }
     else { c = out.copy(col('#b9925c')).lerp(col(n > .55 ? '#6da038' : '#9d9c4a'), clamp(.5 + n * .55, 0, 1)); }
-    if (rv && rv.o < 8) c.lerp(col('#d8c394'), smooth((10 - rv.o) / 10) * .9);
+    if (rv && rv.o < 8) c.lerp(col(this.id === 'veerapandi' ? '#a89a5c' : '#d8c394'), smooth((10 - rv.o) / 10) * (this.id === 'veerapandi' ? .7 : .9));
+    if (HILLY(this.id) || this.id === 'dam') { const k = Math.sin(x * .21 + z * .13) * Math.cos(z * .19 - x * .07); c.multiplyScalar(1 + .09 * k); }
+    if (r?.w.c === 'dam' && r.o < 34) { c.lerp(col(this.downstream(x, z) > 0 ? '#7c9a42' : '#9a6b4e'), smooth((34 - r.o) / 8) * .92); return c; }
     if (this.wl != null && h < this.wl + 3 && !(r && r.o < 12) && this.downstream(x, z) < 0) c.lerp(col('#a88b5c'), .8);
-    if (r) c.lerp(col(this.id === 'ghat' && r.w.fence ? '#8f7c5e' : this.id === 'munnar' ? '#9c7a55' : '#c49f74'), smooth(((this.id === 'munnar' ? 9 : 16) - r.o) / (this.id === 'munnar' ? 6 : 14)) * .85);
+    if (r) c.lerp(col(this.id === 'ghat' && r.w.fence ? '#8f7c5e' : this.id === 'munnar' ? '#8f7d50' : '#c49f74'), smooth(((this.id === 'munnar' ? 5 : 16) - r.o) / (this.id === 'munnar' ? 4 : 14)) * (this.id === 'munnar' ? .75 : .85));
     return c;
   }
   sheet(x0, z0, nx, nz, s, dy = 0) {
@@ -261,7 +280,7 @@ export class World {
       if (b.name) { const n = b.name, K = n.style || (n.kind === 'food' ? { bg: '#c8102e', fg: '#ffe27a', edge: '#ffe27a' } : { bg: '#fff', fg: '#0a6b3d', edge: '#0a6b3d' }), bw = n.grand ? w * .8 : Math.min(w - .3, n.ta ? 11 : 9), o = d / 2 + (/hotel|lodge/.test(n.grand) ? 1.4 : .75), m = b.sign ||= n.sign ? n.sign() : board(n.ta ? [n.ta, n.en] : [n.en], { w: bw, h: n.grand ? 2.4 : n.ta ? 2.1 : 1.15, ...K }); m.position.set(x + vx * o * f, y + base + H + (n.lift || (n.ta ? 1.4 : .75)), z + vz * o * f); m.rotation.y = Math.atan2(vx * f, vz * f); signs.push(m); }
       if (b.shop && !b.name?.grand) { const D = d / 2 * f, o = 1.3 * f, sy = y + base + H - .15, sg = (R(), uvOf(ST.indexOf(b), ST.length)); if (!b.name) S.wall(x + vx * (D + .3 * f), z + vz * (D + .3 * f), vx * f, vz * f, Math.min(w / 2 - .2, 5), sy, sy + 1.25, '#fff', sg); const a = (s, t, yy) => [x + ux * s * w / 2 * f + vx * t, yy, z + uz * s * w / 2 * f + vz * t], aw = col(pick(R, ['#c8102e', '#2a7fb8', '#e8a91c', '#3a8a56'])); G.quad(a(1, D + o, sy - .75), a(-1, D + o, sy - .75), a(-1, D, sy - .05), a(1, D, sy - .05), [0, 1, 0], aw, pu); G.quad(a(-1, D + o, sy - .8), a(1, D + o, sy - .8), a(1, D, sy - .1), a(-1, D, sy - .1), [0, -1, 0], aw, pu); }
     }
-    const g = new THREE.Group, m = new THREE.Mesh(G.done(), this.mBuild); m.castShadow = m.receiveShadow = true; g.add(m); if (!S.empty) { const mt = this.mSign.clone(), q = new THREE.Mesh(S.done(), mt), sg = g.userData.sg = { near: null, paint: near => { sg.near = near; if (mt.map !== BLANK) mt.map.dispose(); mt.map = mt.emissiveMap = signSheet(ST, near ? lite ? 224 : 320 : 104); } }; mt.map = mt.emissiveMap = BLANK; q.onBeforeRender = () => { if (sg.near == null) sg.paint(!!sg.want); mt.emissiveIntensity = this.mSign.emissiveIntensity; }; q.userData.sheet = 1; g.add(q); } if (!GD.empty) { const mg = this.mGoods ||= (() => { const map = goodsTexture(lite); return new THREE.MeshLambertMaterial({ vertexColors: true, map, emissiveMap: map, emissive: 0xffffff }); })(), q = new THREE.Mesh(GD.done(), mg); q.onBeforeRender = () => { mg.emissiveIntensity = .1 + this.mBuild.emissiveIntensity * .75; }; g.add(q); } if (!D3.empty) { const q = new THREE.Mesh(D3.done(), this.mPlain); q.castShadow = true; g.add(q); } if (!HD.empty) g.add(new THREE.Mesh(HD.done(), faceMat())); if (signs.length) g.add(...signs); return g;
+    const g = new THREE.Group, m = new THREE.Mesh(G.done(), this.mBuild); m.castShadow = m.receiveShadow = true; g.add(m); if (!S.empty) { const mt = this.mSign.clone(), q = new THREE.Mesh(S.done(), mt), sg = g.userData.sg = { near: null, paint: near => { const px = near ? lite ? 224 : 320 : 104, job = sg.job = {}, put = t => { if (sg.job !== job) { t.dispose(); return; } if (mt.map !== BLANK) mt.map.dispose(); mt.map = mt.emissiveMap = t; }; if (sg.near == null) put(signSheet(ST, px)); else signSheet(ST, px, put); sg.near = near; } }; mt.map = mt.emissiveMap = BLANK; q.onBeforeRender = () => { if (sg.near == null) sg.paint(!!sg.want); mt.emissiveIntensity = this.mSign.emissiveIntensity; }; q.userData.sheet = 1; g.add(q); } if (!GD.empty) { const mg = this.mGoods ||= (() => { const map = goodsTexture(lite); return new THREE.MeshLambertMaterial({ vertexColors: true, map, emissiveMap: map, emissive: 0xffffff }); })(), q = new THREE.Mesh(GD.done(), mg); q.onBeforeRender = () => { mg.emissiveIntensity = .1 + this.mBuild.emissiveIntensity * .75; }; g.add(q); } if (!D3.empty) { const q = new THREE.Mesh(D3.done(), this.mPlain); q.castShadow = true; g.add(q); } if (!HD.empty) g.add(new THREE.Mesh(HD.done(), faceMat())); if (signs.length) g.add(...signs); return g;
   }
 
   /* ---------- trees and street furniture ---------- */
@@ -277,8 +296,9 @@ export class World {
     for (let i = 0; i < PARKED; i++) mk('moto' + i, parkedGeo(i), 160, 1, vmat);
     G = new Geo; for (let i = 0; i < 2; i++) G.box(0, i * .42, 0, 1.5, .42, .34, i ? '#fff' : '#26262a'); mk('stone', G, 2600, 0);
     G = new Geo; G.box(0, 0, 0, 2.1, .95, .3, '#d9d4c8'); G.box(0, .95, 0, 2.1, .14, .44, '#f4f1e8'); mk('rail', G, 2600, 0);
-    G = new Geo; G.tube([0, -6, 0], [.12, 2.6, .05], .19, '#4a4038', 6); G.tube([.1, 1.7, 0], [.9, 2.9, .3], .07, '#54493f', 5); G.tube([.05, 1.1, 0], [-.6, 2.1, -.4], .06, '#4a4038', 5); G.tube([.12, 2.6, .05], [-.1, 3.4, .1], .1, '#5a4e43', 5); mk('stump', G, 900);
-    G = new Geo; G.tube([0, -6, 0], [-.1, 1.9, .05], .24, '#453b33', 6); G.tube([-.08, 1.2, 0], [.7, 1.9, -.3], .08, '#54493f', 5); G.add(SPH, '#17191c', -.1, 2.15, .05, .5, 0, 0, .14, .26, .14); G.tube([-.1, 2.3, .1], [-.1, 2.62, .2], .045, '#17191c', 5); G.add(SPH, '#17191c', -.1, 2.66, .24, 0, 0, 0, .07, .06, .1); G.tube([-.1, 2.65, .3], [-.1, 2.62, .46], .018, '#d8a93a', 4); mk('perch', G, 500);
+    // the forest that drowned when the lake rose: tall grey trunks with broken arms, some with a cormorant drying its wings
+    G = new Geo; for (const [a, b, r0, r1, k] of [[[0, -6, 0], [.14, 1.9, .06], .34, .23, '#544a41'], [[.14, 1.9, .06], [-.06, 4.3, .22], .23, .15, '#63584d'], [[-.06, 4.3, .22], [.16, 6.3, .1], .15, .05, '#75695c'], [[.06, 2.7, .1], [1.25, 4.1, .55], .11, .06, '#5e5348'], [[1.25, 4.1, .55], [1.5, 5.2, .5], .06, .025, '#75695c'], [[-.02, 3.6, .16], [-1.05, 4.6, -.45], .09, .05, '#5e5348'], [[-1.05, 4.6, -.45], [-1.7, 4.8, -.4], .05, .02, '#75695c'], [[0, 4.9, .2], [.35, 5.7, -.5], .06, .02, '#6b6054'], [[.1, 1.4, .05], [-.7, 2.1, .35], .1, .06, '#4d443c']]) G.limb(a, b, r0, r1, k, 6); mk('stump', G, 1500);
+    { const bird = (x, y, z, open, k = '#17191c') => { G.add(SPH, k, x, y + .2, z, .5, 0, 0, .13, .25, .13); G.tube([x, y + .36, z + .08], [x, y + .64, z + .17], .042, k, 5); G.add(SPH, k, x, y + .68, z + .21, 0, 0, 0, .062, .055, .09); G.tube([x, y + .67, z + .27], [x, y + .64, z + .42], .016, '#d8a93a', 4); if (open) for (const e of [1, -1]) for (const n of [1, -1]) { const q = [[x + e * .08, y + .36, z + .06], [x + e * .55, y + .46, z], [x + e * .62, y + .12, z - .04], [x + e * .1, y + .06, z - .02]]; G.quad(...(n * e > 0 ? q : q.reverse()), [0, 0, n], k); } }; G = new Geo; for (const [a, b, r0, r1, k] of [[[0, -6, 0], [-.1, 1.6, .05], .3, .22, '#4d443c'], [[-.1, 1.6, .05], [.05, 3, .1], .22, .16, '#5e5348'], [[-.08, 1.5, 0], [.95, 2.5, -.35], .11, .06, '#5e5348'], [[-.02, 2.2, .08], [-.85, 2.9, .3], .09, .05, '#63584d']]) G.limb(a, b, r0, r1, k, 6); bird(.05, 2.98, .1, true); bird(.95, 2.48, -.35, false); mk('perch', G, 600); }
   }
   // lamp posts stand in a line on one side of a road, with the electric wires hanging between them
   poleInit(hard) {
@@ -295,10 +315,10 @@ export class World {
     if (x0 > b[2] + 300 || x0 + CH < b[0] - 300 || z0 > b[3] + 300 || z0 + CH < b[1] - 300) return out;
     const hard = (x, z) => this.solid.get(this.key(x, z))?.some(o => { const dx = x - o.x, dz = z - o.z; return Math.abs(dx * o.ux + dz * o.uz) < o.a + 1.6 && Math.abs(-dx * o.uz + dz * o.ux) < o.b + 1.6; });
     if (!this.poles) this.poleInit(hard); for (const q of this.poles.get(cx + ',' + cz) || []) { put('pole', q[0], q[1], q[2], 1, q[3]); const e = out.pole.at(-1); e.post = q; e.gone = !!q.gone; }
-    const N = HILLY(id) || this.boat ? 330 : 120, grove = Math.sin(cx * 2.1) * Math.cos(cz * 1.7) > .25;
+    const N = this.boat ? this.lite ? 360 : 500 : id === 'ghat' ? this.lite ? 360 : 460 : HILLY(id) ? 330 : 120, grove = Math.sin(cx * 2.1) * Math.cos(cz * 1.7) > .25;
     for (let i = 0; i < N; i++) {
       const x = x0 + R() * CH, z = z0 + R() * CH, q = this.ground(x, z, 1), s = .75 + R() * .6, t = R(); if (q.r && q.r.o < (HILLY(id) ? 3.4 : 5.5) || q.rv && q.rv.o < 5 || this.inClear(x, z) || hard(x, z)) continue; if (this.wl != null && q.h < this.wl + 1.2 && this.downstream(x, z) < 8) continue; if (this.spill && Math.hypot(x - this.spill.x, z - this.spill.z) < 130) continue; if (q.r?.w.c === 'dam' && q.r.o < 40) continue;
-      if (this.boat) { const up = q.h - this.wl; if (up < 3.2 || up < 9 && t < .75) continue; grow(up < 9 ? 'bush' : t < .84 ? 'forest' : 'bush', x, q.h - .3, z, s * (up < 9 ? 1 : 1.25), R() * 6.28); }
+      if (this.boat) { const up = q.h - this.wl; if (up < 3.2 || up < 9 && t < .62) continue; grow(up < 9 ? 'bush' : t < .84 ? 'forest' : 'bush', x, q.h - .3, z, s * (up < 9 ? 1 : 1.25), R() * 6.28); }
       else if (this.estateAt?.(x, z) === 'tea') { if (t < .1) put('silver', x, q.h - .2, z, s, R() * 6.28); }
       else if (id === 'munnar') { if (shola(x, z) || q.rv && q.rv.o < 14) t > .7 && t < .9 ? put('card', x, q.h - .05, z, s, R() * 6.28) : grow(t < .72 ? 'forest' : 'bush', x, q.h - .2, z, s, R() * 6.28); else if (t < .13) put('silver', x, q.h - .2, z, s, R() * 6.28); else if (t < .17) grow('neem', x, q.h - .1, z, s * .7, R() * 6.28); }
       else if (HILLY(id)) { const hi = q.h > (id === 'ghat' ? 70 : 52); grow(hi ? (t < .7 ? 'forest' : 'bush') : (t < .25 ? 'palm' : t < .6 ? 'neem' : 'bush'), x, q.h - .2, z, s, R() * 6.28); }
@@ -307,7 +327,7 @@ export class World {
     // cardamom in the shade beside the road
     if (this.estateAt && x0 < -4100) for (let i = 0; i < CH / 3.6; i++) for (let j = 0; j < CH / 3.6; j++) { const x = x0 + (i + .2 + R() * .6) * 3.6, z = z0 + (j + .2 + R() * .6) * 3.6, r = this.road(x, z); if (!r || r.o < 3 || r.o > 25 || this.estateAt(x, z) !== 'card' || this.inClear(x, z) || hard(x, z)) continue; put('card', x, this.ground(x, z) - .06, z, .8 + R() * .5, R() * 6.28); }
     // the forest that drowned when the lake was made
-    if (this.boat) for (let i = 0; i < 70; i++) { const x = x0 + R() * CH, z = z0 + R() * CH, t = R(), a = R() * 6.28, s = .7 + R() * .7, dep = this.wl - this.base(x, z); if (dep < .5 || dep > 6.5 || Math.sin(x * .013) + Math.cos(z * .017) < .1 || this.downstream(x, z) > 0) continue; const l = this.lane(x, z); if (l && l.d < 26 || this.inClear(x, z)) continue; put(t < .75 ? 'stump' : 'perch', x, this.wl, z, s, a); }
+    if (this.boat) for (let i = 0; i < (this.lite ? 110 : 150); i++) { const x = x0 + R() * CH, z = z0 + R() * CH, t = R(), a = R() * 6.28, s = .55 + R() ** 1.6 * 1.15, dep = this.wl - this.base(x, z); if (dep < .5 || dep > 15 || Math.sin(x * .013) + Math.cos(z * .017) < (dep > 6.5 ? .75 : -.15) || this.downstream(x, z) > 0) continue; const l = this.lane(x, z); if (l && l.d < 15 || this.inClear(x, z)) continue; put(t < .75 ? 'stump' : 'perch', x, this.wl, z, s, a); }
     if (grove && id === 'theni') for (let i = 1; i < 9; i++) for (let j = 1; j < 9; j++) { const x = x0 + i * 34 + R() * 4, z = z0 + j * 34 + R() * 4, r = this.road(x, z), v = this.river(x, z); if (r && r.o < 14 || v && v.o < 8 || hard(x, z) || this.inClear(x, z)) continue; put('palm', x, this.ground(x, z) - .1, z, .8 + R() * .4, R() * 6.28); }
     this.chunkSegs(cx, cz).forEach(s => {
       const i = s.a, w = s.w, ux = s.dx / s.len, uz = s.dz / s.len;
@@ -339,7 +359,7 @@ export class World {
     const cut = n => { this.box = [cx - n, cz - n, cx + n, cz + n]; this.hole.value.set((cx - n) * CH + 1, (cz - n) * CH + 1, (cx + n + 1) * CH - 1, (cz + n + 1) * CH - 1); }; if (full) cut(near ? 1 : TR);
     for (const [k, c] of this.chunks) if (c.t) { const [i, j] = k.split(',').map(Number), b = this.box; c.t.visible = !!b && i >= b[0] && j >= b[1] && i <= b[2] && j <= b[3]; }
     if (near) { if (dirty) this.plant(want, x, z); return full && left === budget; }
-    if (full) { for (const [k, c] of this.chunks) if (!keep.has(k)) { this.group.remove(c.g); c.g.traverse(o => { o.geometry?.dispose(); if (o.material?.map && o.userData.sheet) { o.material.map.dispose(); o.material.dispose(); } }); this.chunks.delete(k); dirty = true; } }
+    if (full && !this.hold) { for (const [k, c] of this.chunks) if (!keep.has(k)) { if (c.sg) c.sg.job = null; this.group.remove(c.g); c.g.traverse(o => { o.geometry?.dispose(); if (o.material?.map && o.userData.sheet) { o.material.map.dispose(); o.material.dispose(); } }); this.chunks.delete(k); dirty = true; } }
     if (dirty || Math.hypot(x - (this.lx ?? 1e9), z - this.lz) > 30) { this.lx = x; this.lz = z; this.plant(want, x, z); }
     if (full && left === budget && !near) for (const [i, j] of want) { const s = this.chunks.get(i + ',' + j)?.sg; if (s && s.near == null) { s.paint(!!s.want); return false; } }
     return full && left === budget;

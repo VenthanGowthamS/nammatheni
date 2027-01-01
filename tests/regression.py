@@ -200,6 +200,50 @@ def fleet(b):
 
 # ---------------------------------------------------------------- first page, posts, weather, files
 @group
+def front(b):
+    """The first page: pictures, the video, and making your own parotta."""
+    for name, size, touch in (('phone', (390, 844), True), ('small phone', (360, 640), True), ('phone on its side', (844, 390), True), ('tablet', (820, 1180), True), ('computer', (1366, 768), False)):
+        t = Game(b, size, touch); far = []; t.g.on('request', lambda r: far.append(r.url) if 'youtube' in r.url or 'ytimg' in r.url else None); t.open(); t.until("!document.querySelector('#go').disabled")
+        r = t.js("""async()=>{const $=q=>document.querySelector(q),R=q=>$(q).getBoundingClientRect(),hit=(a,b)=>a.width&&b.width&&a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom-1&&b.top<a.bottom-1,S=$('#start'),n=['#watch','#down','#pick','.by a','#tries','#played'],over=[];{const e=$('#played');e.querySelector('b').textContent='1,234';document.body.classList.add('counted');const s=$('.name .sub'),l=s.offsetHeight?s:$('.by');e.style.setProperty('--nb',$('.name').offsetTop+l.offsetTop+l.offsetHeight+'px');e.hidden=false;e.style.animation='none';await new Promise(r=>setTimeout(r,2500))}for(const q of document.querySelectorAll('.pin')){const r=q.getBoundingClientRect();for(const c of['#played','#tries'])if(hit(r,R(c)))over.push(c+' under the sign '+q.lastChild.textContent)}{const r=R('#played');if(r.left<0||r.right>innerWidth)over.push('the count is cut off')}n.forEach((a,i)=>n.slice(i+1).forEach(c=>{if(hit(R(a),R(c)))over.push(a+c)}));
+          const wide=[...S.querySelectorAll('.body *')].filter(e=>{const q=e.getBoundingClientRect(),row=e.closest('.rrow,.chips');return q.width&&(row&&row!==e&&getComputedStyle(row).overflowX==='auto'?false:q.right>innerWidth+1||q.left<-1)}).length,I=[...S.querySelectorAll('.body img')],bad=[];for(const i of I){i.loading='eager';await i.decode().catch(()=>bad.push(i.src))}return{over,wide,pics:I.length,bad}}""")
+        check(f'{name}: the first page fits, with every picture', not r['over'] and not r['wide'] and r['pics'] > 30 and not r['bad'], r)
+        if name == 'phone':
+            q = t.js("(()=>{const s=document.querySelector('.strip .soon'),p=document.querySelector('#film .play');return s?s.disabled&&/Coming soon/.test(s.textContent)&&!!p:!!p})()"); check('the next video shows as coming soon and cannot be tapped, and another one plays', q)
+            for i, want in ((2, 'periyar'), (3, 'veerapandi'), (4, 'ghat')):
+                t.js(f"document.querySelector('#tries button:nth-child({i})').click()"); t.until(f"__game.S.mode==='ride'&&__game.W.id==='{want}'&&document.querySelector('#veil').hidden"); r = t.js("()=>{const G=__game;for(let i=0;i<30;i++){G.step(1/30);G.camera(1/30)}return[G.S.ride,!!G.S.foot,G.S.watch>0,G.inside]}")
+                check(f'picture {i} on the first screen starts what it shows', {2: r[0] == 'boat', 3: r[1] and r[2], 4: r[3]}[i], r); t.js("document.querySelector('#bfront').click()"); t.until("__game.S.mode==='menu'&&!document.querySelector('#go').disabled")
+            t.close(); t = Game(b, size, touch); far = []; t.g.on('request', lambda r: far.append(r.url) if 'youtube' in r.url or 'ytimg' in r.url else None); t.open(); t.until("!document.querySelector('#go').disabled")
+        if name in ('phone', 'computer'):
+            early = list(far); t.js("document.querySelector('#film .play').click()"); q = t.js("document.querySelector('#film iframe')?.src||''"); check(f'{name}: YouTube is loaded only after a tap on the video', not early and '/embed/' in q, early or q)
+            t.close(); t = Game(b, size, touch).open(); t.until("!document.querySelector('#go').disabled"); t.js("document.querySelector('#mkp').click()"); t.until("__game.meal&&__game.S.mode==='meal'")
+            # the steps are walked through by hand, without drawing, so a slow computer gets there too
+            r = t.js("""()=>{const m=__game.meal,R=m.o.R,draw=R.render;R.render=()=>{};const L=[],B=()=>[...document.querySelectorAll('#eat .go button')];let end='';for(let i=0;i<9000&&!m.over_;i++){m.frame(1/30);const b=B();if(!m.cur?.ask||!b.length)continue;const c=document.querySelector('#eat .cap b').textContent,w=b.map(q=>q.lastChild.textContent);if(w.includes('Back to the road')){end=c;b[0].click();break}L.push(w[0]);(b.find(q=>/No, I am full/.test(q.textContent))||b[0]).click()}let again='';for(let i=0;i<200&&!again;i++){m.frame(1/30);if(m.cur?.ask)again=B().map(q=>q.lastChild.textContent).join()}R.render=draw;return{L,end,again}}""")
+            check(f'{name}: you can make a parotta from the first page, step by step', r['L'][:2] == ['Knead the dough', 'Throw it'] and 'Clap it' in r['L'] and r['end'].startswith('You made it yourself'), r['end'] or r['L'])
+            check(f'{name}: "Eat again" brings a new order', 'Parotta and salna' in r['again'], r['again'])
+        t.close()
+
+
+@group
+def street(b):
+    """People on foot, and being hit."""
+    for z in ('theni', 'suruli'):
+        t = Game(b, keep=SEEN).open().go(z, 'car'); r = t.js("""()=>{const G=__game,W=G.W,bad=[];let seen=0;for(let i=0;i<600;i++){G.step(1/30);if(i%30)continue;for(const a of G.agents){if(!a.on||a.x==null||!a.foot||a.fall||a.k==='cow')continue;seen++;const r=W.road(a.x,a.z);if(!r||r.o>-.9||r.s.nb)continue;const n=Math.min(...[a.a,a.b].filter(k=>k!=null).map(k=>Math.hypot(W.nx[k]-a.x,W.nz[k]-a.z)));if(n>9)bad.push(a.k+' '+r.o.toFixed(1))}}return{seen,bad}}""")
+        check(f'{z}: people walk beside the road, not along the middle of it', r['seen'] > 20 and len(r['bad']) <= r['seen'] * .02, [r['seen'], len(r['bad']), r['bad'][:6]])
+        r = t.js("""()=>{const G=__game,o=[];for(const[ride,v]of[['car',11],['town',9],['cycle',4]]){G.setRide(ride);const L=G.agents.filter(a=>a.on&&a.x!=null&&a.foot&&a.k!=='cow'&&!a.fall).slice(0,6);let won=null;for(const a of L){if(won||a.fall)continue;const h=a.h;a.hail=4;a.v=0;G.p.h=h;const d=(ride==='town'?4.7:2.2)+2.5;G.p.x=a.x-Math.sin(h)*d;G.p.z=a.z-Math.cos(h)*d;G.p.y=a.y;G.p.v=v;const n=G.hits.n;let down=0;for(let i=0;i<120;i++){G.keys.w=i<50;G.step(1/30);if(a.fall)down+=1/30}G.keys.w=false;if(down)won=[ride,G.hits.n-n,+down.toFixed(1),!a.fall]}o.push(won||[ride,0,0,false])}return o}""")
+        check(f'{z}: somebody who is hit cries out, falls or stumbles, and gets up', len(r) == 3 and all(x[1] >= 1 and .5 < x[2] < 3.6 and x[3] for x in r), r); check('no errors', not t.errors, t.errors or ''); t.close()
+
+
+@group
+def drive(b):
+    """Auto ride with people in the way, the government bus, the indicators, and the handlebar."""
+    t = Game(b, keep=SEEN).open().go('theni', 'town'); r = t.js("""()=>{const G=__game,o=[];const q=G.W.places.find(q=>q.key==='nehru');for(let n=0;n<4;n++){G.goTo(q.road[0],q.road[1],q.name);G.setAuto(true);for(let i=0;i<60;i++){G.step(1/30);if(i%5===0)G.tick()}const a=G.agents.find(a=>a.on&&a.x!=null&&a.foot&&a.k==='man'&&!a.fall);if(!a)continue;const h=G.p.h;a.x=G.p.x+Math.sin(h)*(8+G.p.v*1.5);a.z=G.p.z+Math.cos(h)*(8+G.p.v*1.5);a.hail=5;a.v=0;const k=G.hits.n;let fell=0;for(let i=0;i<150;i++){a.x+=0;G.step(1/30);if(a.fall)fell=1;if(i%5===0)G.tick()}o.push(fell)}return o}"""); check('auto ride stops or goes round when somebody stands in the way', len(r) >= 3 and sum(r) == 0, r); t.close()
+    t = Game(b, keep=SEEN).open().go('ghat', 'town'); r = [t.js("()=>__game.P.hill")]; t.js("()=>{__game.travel('theni')}"); t.g.wait_for_function("()=>__game.S.mode==='ride'&&__game.W.id==='theni'"); r.append(t.js("()=>__game.P.hill")); check('the government bus is green in the hills and yellow again in town', r == [True, False], r); t.close()
+    t = Game(b, keep=SEEN).open().go('theni', 'car'); r = t.js("""()=>{const G=__game,o=[];for(const k of['a','d']){G.toRoad();G.p.v=7;let on=0;for(let i=0;i<40;i++){G.keys.w=true;G.keys[k]=i<30;G.p.v=Math.max(G.p.v,5);G.step(1/30);if(G.mySide)on=G.mySide}G.keys.w=G.keys[k]=false;for(let i=0;i<60;i++)G.step(1/30);o.push(on,G.mySide)}return o}"""); check('the indicators blink on the side you turn to, and go off after it', r == [1, 0, -1, 0], r); t.close()
+    t = Game(b, (390, 844), True, keep=SEEN).open().go('veerapandi', 'cycle'); r = t.js("""()=>{const G=__game,R=document.querySelector('#wheel'),q=R.getBoundingClientRect(),ev=(n,x)=>R.dispatchEvent(new PointerEvent(n,{pointerId:7,bubbles:true,clientX:x,clientY:q.top+q.height/2})),cx=q.left+q.width/2,o={w:q.width};const at=f=>{ev('pointerdown',cx+f*q.width/2);const v=G.pad.x;ev('pointerup',cx);return v};o.left=at(-.9);o.mid=at(0);o.right=at(.9);ev('pointerdown',cx);ev('pointermove',cx+400);ev('pointermove',cx);o.back=G.pad.x;ev('pointerup',cx);G.toRoad();G.p.v=3;G.p.h+=.2;G.pad.go=1;let off=0;for(let i=0;i<240;i++){G.step(1/30);const r=G.W.road(G.p.x,G.p.z);if(r&&r.o>.8)off++}G.pad.go=0;o.off=off;return o}""")
+    check('the handlebar: thumb right turns right, left turns left, the middle is straight at once', r['w'] > 150 and r['left'] < -.8 and r['right'] > .8 and r['mid'] == 0 and r['back'] == 0, r); check('a cycle stays on the road by itself when nobody steers', r['off'] < 20, r['off']); t.close()
+
+
+@group
 def rest(b):
     t = Game(b, keep=SEEN).open(); check('the name is on the first page, white on red', t.js("(()=>{const e=document.querySelector('.by'),b=e.querySelector('b');return /Venthan Gowtham/.test(e.innerText)&&b.getClientRects().length>0&&e.querySelector('a').href.includes('github.com/VenthanGowthamS')})()")); check('no name screen before the first page', not t.js("!!document.querySelector('#intro')")); line = t.js("(()=>{const e=document.querySelector('.credit');return e.textContent+[...e.querySelectorAll('a')].map(a=>a.href)})()"); check('one small credits line, with links', 'OpenStreetMap contributors' in line and 'openstreetmap.org/copyright' in line and 'nammatheni#credits' in line, line)
     credits = (ROOT / 'README.md').read_text(encoding='utf8').split('## Credits')[1]; check('the README credits everybody whose work is used', all(k in credits for k in ('Venthan Gowtham', 'ElevenLabs', 'Kevin MacLeod', 'CC BY 4.0', 'OpenStreetMap', 'three.js', 'HYD Overdrive')))

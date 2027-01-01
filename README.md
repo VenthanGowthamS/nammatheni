@@ -2,7 +2,7 @@
 
 A 3D riding game in the browser, set around Theni, Vaigai Dam, the Bodimettu ghat, Munnar, Veerapandi, Suruli Falls and Mullai Periyar.
 
-Ride a cycle, bike, Bajaj Chetak, Ambassador, Maruti 800, Indica, Innova, jeep, auto, share auto, horse cart, Tata van, mini bus, town bus, lorry or tractor. Stop any vehicle on the road and drive it, pick up passengers, walk around, dive, swim and pedal a boat.
+Ride a cycle, bike, Bajaj Chetak, Ambassador, Maruti 800, Indica, Innova, jeep, auto, share auto, horse cart, Tata van, mini bus, Tamil Nadu government bus, Kerala bus, lorry or tractor. Stop any vehicle on the road and drive it, pick up passengers, walk around, dive, swim and pedal a boat.
 
 ## Run it
 
@@ -18,7 +18,7 @@ Any static host works. Point it at the top folder of this repository, with no bu
 
 ## Tests, before and after every release
 
-Every bug that was fixed has a check in `tests/regression.py`: reverse, getting stuck, auto ride, falling, the phone screen, sound, music, and a robot that rides through all seven areas.
+Every bug that was fixed has a check in `tests/regression.py`: reverse, getting stuck, auto ride, falling, the phone screen, sound, music, people on the street, indicators, the handlebar, the first page, and a robot that rides through all seven areas.
 
     pip install playwright && playwright install chromium
     python3 tests/regression.py                                 # before a release: all must pass

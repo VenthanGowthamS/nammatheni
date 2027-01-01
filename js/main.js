@@ -509,7 +509,7 @@ const COCKPIT = new Set(['car', 'maruti', 'indica', 'innova', 'jeep', 'auto', 'l
 function setView(v, quiet) { camV = v; first = v === 1; post.on = false; look.yaw = look.pitch = 0; snapCam(); if (!quiet) tell('', VIEWS[v][0], VIEWS[v][1], 2); }
 function snapCam() { P && W && camera(0, true); }
 /* ---------- arriving: the best sight of the area first, then the ride ---------- */
-const seen = new Set; let sight = null, plain = true;
+const seen = new Set; let sight = null, plain = true, gap = 0, real = 0; // real: how long a picture truly takes when every one is slow. One slow picture alone does not count, so the camera never jumps
 const due = id => plain && !!SHOTS[id] && !seen.has(id) && kept?.zone !== id;
 const focus = q => { for (let i = 0; i < 40 && !W.stream(q.x, q.z, 3, true); i++); W.thin(q.x, q.z); };
 function shot(id) { const q = SHOTS[id], v = a => new THREE.Vector3(a[0], (W.boat ? Math.max(W.wl, W.base(a[0], a[1])) : W.ground(a[0], a[1])) + a[2], a[1]), to = v(q[2]); return { q, a: v(q[0]), b: v(q[1]), to, at: { x: to.x, y: to.y, z: to.z, h: 0, v: 0, foot: false }, t: 0 }; }
@@ -521,7 +521,7 @@ function leave() {
   if (s.q[6] && !calm) { focus(p); sight = null; snapCam(); s.p1 = cam.position.clone(); s.to1 = camAim.clone(); s.p0 = s.eye.clone(); sight = s; s.fly = 0; s.end = end; } else blink(() => { focus(p); end(); });
 }
 function shotCam(dt) {
-  const s = sight; s.t += dt;
+  const s = sight; if (dt && S.mode === 'ride') dt = Math.max(dt, real); s.t += dt; // on a slow phone the view still ends on time
   if (s.fly == null) { const k = calm ? 1 : 1 - (1 - Math.min(1, s.t / (LAST + 1))) ** 1.6; (s.eye ||= new THREE.Vector3).lerpVectors(s.a, s.b, k); cam.position.copy(s.eye); cam.lookAt(s.to); }
   else { s.fly += dt / 1.7; const k = smooth(s.fly), d = s.p0.distanceTo(s.p1); cam.position.lerpVectors(s.p0, s.p1, k); cam.position.y += Math.sin(k * Math.PI) * Math.min(22, d * .3); camAim.lerpVectors(s.to, s.to1, smooth(s.fly * 1.15)); cam.lookAt(camAim); if (s.fly >= 1) { s.end(); return; } }
   const fov = 50 + (cam.aspect < .8 ? 12 : 0) + (s.fly == null ? 0 : smooth(s.fly) * 10); if (Math.abs(cam.fov - fov) > .05) { cam.fov = fov; cam.updateProjectionMatrix(); } P.g.visible = true; if (!s.out && s.t > LAST && s.then) leave();
@@ -797,7 +797,7 @@ function step(dt) { U.t.value += dt; if (S.mode === 'ride') { const v = Math.abs
 // blocks further out are built one at a time with a rest after each, so the picture stays smooth
 let fillT = 0; function fill(now) { if (now < fillT) return; const t = performance.now(); if (sight ? W.stream(sight.at.x, sight.at.z, 1) : W.stream(p.x, p.z, 1)) { const b = buses.find(b => b.g.userData.raise); if (b) b.g.userData.raise(); else if (S.mode !== 'ride' || paused()) W.raiseLate(); } const d = performance.now() - t; if (d > 5) fillT = now + d + Math.min(400, d * 4); }
 function frame(now) {
-  requestAnimationFrame(frame); let dt = Math.min(.1, (now - clock) / 1000); clock = now; listen(performance.now()); if (touch) wheelTick(dt); rush(); if (S.mode === 'menu') { FP.frame(dt); hum(dt); if (W && P && S.ready === W.id && !job.p) fill(now); return; } if (!W || !P || S.ready !== W.id || S.mode === 'travel') return;
+  requestAnimationFrame(frame); const took = Math.min(.5, (now - clock) / 1000); let dt = Math.min(.1, took); real = Math.min(took, gap); gap = took; clock = now; listen(performance.now()); if (touch) wheelTick(dt); rush(); if (S.mode === 'menu') { FP.frame(dt); hum(dt); if (W && P && S.ready === W.id && !job.p) fill(now); return; } if (!W || !P || S.ready !== W.id || S.mode === 'travel') return;
   if (S.mode === 'meal') { meal.frame(dt); if (en && meal) en.R.tick({ t: AC.currentTime, dt, on: S.sound, W, x: meal.at0.x, z: meal.at0.z, face: 0, busy: true, inside: true }); return; } invite(dt); boatman(dt);
   const hold = paused(); if (!hold) { const n = Math.ceil(dt / .034); for (let i = 0; i < n; i++) step(dt / n); }
   if (!hold) { camera(dt); if (S.fall) $('#speed b').textContent = Math.round(p.v * 3.6); else if ((S2 += dt) > .12) { S2 = 0; progress(now / 1000); if (S.mode !== 'ride') return; follow(); tourTick(); advTick(); keep(); $('#speed b').textContent = Math.round(Math.abs((ridingBus || p).v) * 3.6); } if (beacon?.visible) beacon.position.y = beacon.userData.y + Math.sin(U.t.value * 4) * .5; if (!touch || (miniT = !miniT)) { mini(); if (touch) dial(dt * 2); } } hum(dt);

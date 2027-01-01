@@ -9,11 +9,17 @@ permissions:
 jobs:
   tests:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        # the groups of tests/regression.py, side by side, because GitHub's computers draw slowly
+        group: ['reverse,fall', 'areas', 'stuck,feet', 'screen', 'sound,rest', 'visit', 'fleet']
+    name: ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
       - run: pip install playwright && playwright install --with-deps chromium
-      - run: python3 tests/regression.py
+      - run: python3 tests/regression.py --only "${{ matrix.group }}"

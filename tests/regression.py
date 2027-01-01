@@ -50,7 +50,7 @@ class Game:
 
     def js(self, code, arg=None): return self.g.evaluate(code, arg)
     def wait(self, ms): self.g.wait_for_timeout(ms)
-    def until(self, code, secs=30):
+    def until(self, code, secs=90):
         """Waits for something to come true, so a slow computer does not raise a false alarm."""
         try: self.g.wait_for_function(code, timeout=secs * 1000); return True
         except Exception: return False
@@ -129,7 +129,7 @@ def feet(b):
 @group
 def screen(b):
     for n, size in PHONES.items():
-        t = Game(b, size).open(); g = t.g; g.tap('#go'); g.wait_for_function("__game.S.mode==='ride'&&document.querySelector('#veil').hidden"); t.skip(); t.wait(900)
+        t = Game(b, size).open(); g = t.g; g.tap('#go'); g.wait_for_function("__game.S.mode==='ride'&&document.querySelector('#veil').hidden"); t.skip(); t.until(BUSY + ".length>0", 60)
         check(f'{n}: the first ride asks: wheel or arrows?', t.js(BUSY) == ['how'], t.js(BUSY)); g.tap('[data-how=arrows]'); t.wait(300); check(f'{n}: arrows chosen, and kept', t.js("!document.body.classList.contains('wheel')&&localStorage.getItem('namma-theni:steer')==='\"arrows\"'")); bad = []
         for m in ('true', 'false'):
             for r in ('car', 'bus', 'cycle', 'bcart'): t.js(f"()=>{{__game.setRide('{r}');__game.setSteer({m})}}"); t.wait(450); bad += [f'{r} {o}' for o in t.js(OVERLAP)]
@@ -171,18 +171,20 @@ def visit(b):
     check('an area opens with its best view, and the buttons wait', t.js("document.body.classList.contains('arrive')")); g.keyboard.press('Enter'); check('a key goes straight to the road', t.until('!__game.sight', 8) and not t.js("document.body.classList.contains('arrive')"))
     for zone, key in (('dam', 'boats'), ('ghat', 'pillaiyar'), ('suruli', 'sfalls'), ('veerapandi', 'kanni')):
         if zone != 'dam': t.go(zone, 'bike')
-        t.js("k=>{const G=__game;G.jump(G.W.places.find(q=>q.key===k))}", key); a = t.until("(()=>{const e=document.querySelector('#bspot');return !e.hidden&&e.offsetParent})()", 12); t.wait(600)
+        t.js("k=>{const G=__game;G.jump(G.W.places.find(q=>q.key===k))}", key); a = t.until("(()=>{const e=document.querySelector('#bspot');return !e.hidden&&e.offsetParent})()", 90); t.wait(600)
         if a: g.tap('#bspot')
-        off = t.until("__game.S.foot||__game.S.ride==='pedal'", 12); t.wait(900); back = t.until("(()=>{const e=document.querySelector('#bhome');return !e.hidden&&e.offsetParent})()", 12); check(f'{key}: one tap takes you to it, and there is a way back', a and off and back, [a, off, back])
+        off = t.until("__game.S.foot||__game.S.ride==='pedal'", 90); t.wait(900); back = t.until("(()=>{const e=document.querySelector('#bhome');return !e.hidden&&e.offsetParent})()", 90); check(f'{key}: one tap takes you to it, and there is a way back', a and off and back, [a, off, back])
         if back:
             g.tap('#bhome'); t.wait(900)
             if t.js("__game.S.foot"): g.tap('#bhome')
-            check(f'{key}: the way back ends on the bike', t.until("!__game.S.foot&&__game.S.ride==='bike'", 12), t.js("[__game.S.foot,__game.S.ride]"))
+            check(f'{key}: the way back ends on the bike', t.until("!__game.S.foot&&__game.S.ride==='bike'", 90), t.js("[__game.S.foot,__game.S.ride]"))
     n = t.js("(async()=>{await __game.travel('ghat',null);return __game.W.turns.H.length})()"); check('the hill road has its 17 numbered hairpin bends', n == 17, n)
     t.go('theni', 'bike')
     for shop in ('naagar', 'everest'):
-        t.js("k=>{__game.dine(k)}", shop); check(f'{shop}: the parotta meal opens', t.until("__game.meal&&document.querySelectorAll('#eat .go button').length>1", 40)); t.js("()=>{const m=__game.meal;for(let i=0;i<30&&!m.over_;i++)m.frame(1/30)}"); t.js("document.querySelector('#eat .out, #eat [data-out]')?.click()"); t.until("__game.S.mode==='ride'&&!__game.meal", 12); check(f'{shop}: Leave goes back to the road', t.js("__game.S.mode==='ride'&&!__game.meal"))
-    t.close(); t = Game(b).open().go(); a = t.js("[!!document.querySelector('[data-how]')?.offsetParent,__game.R.info.render.frame]"); t.wait(400); q = t.js("__game.R.info.render.frame"); t.js("(()=>{const c=__game.R.domElement;c.style.width='70%'})()"); t.wait(700); z = t.js("__game.R.info.render.frame"); check('the picture is drawn again when the screen changes size behind a card', a[0] and z > q, [a, q, z]); check('no errors', not t.errors, t.errors or ''); t.close()
+        t.js("k=>{__game.dine(k)}", shop); check(f'{shop}: the parotta meal opens', t.until("__game.meal&&document.querySelectorAll('#eat .go button').length>1", 150)); t.js("()=>{const m=__game.meal;for(let i=0;i<30&&!m.over_;i++)m.frame(1/30)}"); t.js("document.querySelector('#eat .out, #eat [data-out]')?.click()"); t.until("__game.S.mode==='ride'&&!__game.meal", 90); check(f'{shop}: Leave goes back to the road', t.js("__game.S.mode==='ride'&&!__game.meal"))
+    t.close(); t = Game(b).open(); t.g.evaluate("()=>{window.__q=__game.begin({zone:'theni',ride:'car'})}"); t.g.wait_for_function("__game.S.mode==='ride'&&__game.W?.id==='theni'&&document.querySelector('#veil').hidden&&!!__game.sight")
+    t.js("()=>{window.__n=0;const slow=()=>{const t0=performance.now();while(performance.now()-t0<400);if(__game.sight){__n++;requestAnimationFrame(slow)}};requestAnimationFrame(slow)}"); t.wait(1500); n0 = t.js("()=>{dispatchEvent(new KeyboardEvent('keydown',{key:'Enter'}));return __n}"); ended = t.until('!__game.sight', 120); n = t.js('__n') - n0; check('the opening view gives way soon, even when every picture takes half a second', ended and n <= 10, f'{n} pictures')
+    t.until("!!document.querySelector('[data-how]')?.offsetParent", 60); a = t.js("[!!document.querySelector('[data-how]')?.offsetParent,__game.R.info.render.frame]"); t.wait(400); q = t.js("__game.R.info.render.frame"); t.js("(()=>{const c=__game.R.domElement;c.style.width='70%'})()"); t.until(f'__game.R.info.render.frame>{q}', 20); z = t.js("__game.R.info.render.frame"); check('the picture is drawn again when the screen changes size behind a card', a[0] and z > q, [a, q, z]); check('no errors', not t.errors, t.errors or ''); t.close()
 
 
 # ---------------------------------------------------------------- the vehicles, and the recorded sounds

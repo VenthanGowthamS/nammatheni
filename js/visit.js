@@ -9,7 +9,7 @@ export const SUPABASE_KEY = 'sb_publishable_Tst1x0WwRtjbneQF2a_C-g_2KmrfihS';
 
 const make = () => 'v-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2, 10);
 let mem = null; // for browsers that do not let a page keep anything
-function visitorId() {
+export function visitorId() {
   try {
     let id = localStorage.getItem(KEY);
     if (!id) {
@@ -21,7 +21,7 @@ function visitorId() {
   } catch { return mem ||= make(); }
 }
 
-const post = (url, body, headers = {}) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, keepalive: true, body: JSON.stringify(body) });
+export const post = (url, body, headers = {}, ms = 0) => fetch(url, { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, keepalive: true, body: JSON.stringify(body), ...(ms && window.AbortSignal?.timeout && { signal: AbortSignal.timeout(ms) }) });
 let viaApi = true; // set to false once /api/hit is found missing
 // the number of players, or null when it could not be saved
 async function once(id, ev) {

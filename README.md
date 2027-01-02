@@ -32,6 +32,14 @@ The first page shows how many people have played, at the top right. The first ti
 
 On Cloudflare Pages it goes through `functions/api/hit.js`. On any other host, or if that fails, the page saves straight to Supabase.
 
+## Feedback
+
+Players can write to us: **Write feedback** at the bottom of the first page, **Feedback** at the top during a ride on a computer, and in the **Menu** on a phone. `js/tell.js` loads only when the form is opened. Messages go through `functions/api/feedback.js` (or straight to Supabase if that fails) into the table `nt_feedback` (`supabase/nammatheni_feedback.sql`). The web can add a message but never read one. One player can send 10 a day.
+
+With a message go the random player id, the area, ride and spot, and the kind of phone, so a problem can be found again. A name or contact is kept only when the player writes one.
+
+Read them in the Pannaipuram admin app: https://admin.pannaipuram.com/#/namma-theni (super admin only).
+
 ## Keys
 
 | Key | Action |

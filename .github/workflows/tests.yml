@@ -14,7 +14,7 @@ jobs:
       fail-fast: false
       matrix:
         # the groups of tests/regression.py, side by side, because GitHub's computers draw slowly
-        group: ['reverse,fall', 'areas', 'stuck,feet', 'screen', 'sound,rest', 'visit', 'fleet', 'front', 'street', 'drive']
+        group: ['reverse,fall', 'areas', 'stuck,feet', 'screen', 'sound,rest', 'visit', 'fleet', 'front', 'street', 'drive', 'feedback']
     name: ${{ matrix.group }}
     steps:
       - uses: actions/checkout@v4

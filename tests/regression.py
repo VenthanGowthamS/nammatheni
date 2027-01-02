@@ -33,8 +33,12 @@ class Game:
     def __init__(self, browser, size=(390, 844), touch=True, keep=None):
         self.c = browser.new_context(viewport={'width': size[0], 'height': size[1]}, is_mobile=touch, has_touch=touch, ignore_https_errors=True)
         self.g = g = self.c.new_page(); g.set_default_timeout(150000); self.errors = []; self.size = size
-        g.on('pageerror', lambda e: self.errors.append(str(e)[:200])); g.route('**/api/hit', lambda r: r.fulfill(json={'ok': True, 'players': 83})); g.route('**/*supabase.co/**', lambda r: r.abort())
+        g.on('pageerror', lambda e: self.errors.append(str(e)[:200])); g.route('**/api/hit', lambda r: r.fulfill(json={'ok': True, 'players': 83})); g.route('**/*supabase.co/**', lambda r: r.abort()); self.sent, self.net = [], True; g.route('**/api/feedback', self.feedback)
         for k, v in (keep or {}).items(): g.add_init_script(f"try{{localStorage.getItem('namma-theni:{k}')??localStorage.setItem('namma-theni:{k}','{v}')}}catch{{}}")
+
+    def feedback(self, r):
+        """Answers the form here, so a test never lands among real messages."""
+        self.sent.append(r.request.post_data_json); r.fulfill(json={'result': 'ok'}) if self.net else r.abort()
 
     def open(self): self.g.goto(URL, wait_until='domcontentloaded'); self.g.wait_for_selector('#start.on'); return self
 
@@ -237,7 +241,7 @@ def street(b):
 @group
 def drive(b):
     """Auto ride with people in the way, the government bus, the indicators, and the handlebar."""
-    t = Game(b, keep=SEEN).open().go('theni', 'town'); r = t.js("""()=>{const G=__game,o=[];const q=G.W.places.find(q=>q.key==='nehru');for(let n=0;n<4;n++){G.goTo(q.road[0],q.road[1],q.name);G.setAuto(true);for(let i=0;i<60;i++){G.step(1/30);if(i%5===0)G.tick()}const a=G.agents.find(a=>a.on&&a.x!=null&&a.foot&&a.k==='man'&&!a.fall);if(!a)continue;const h=G.p.h;a.x=G.p.x+Math.sin(h)*(8+G.p.v*1.5);a.z=G.p.z+Math.cos(h)*(8+G.p.v*1.5);a.hail=5;a.v=0;const k=G.hits.n;let fell=0;for(let i=0;i<150;i++){a.x+=0;G.step(1/30);if(a.fall)fell=1;if(i%5===0)G.tick()}o.push(fell)}return o}"""); check('auto ride stops or goes round when somebody stands in the way', len(r) >= 3 and sum(r) == 0, r); t.close()
+    t = Game(b, keep=SEEN).open().go('theni', 'town'); r = t.js("""()=>{const G=__game,o=[];const q=G.W.places.find(q=>q.key==='nehru');for(let n=0;n<4;n++){G.goTo(q.road[0],q.road[1],q.name);G.setAuto(true);for(let i=0;i<60;i++){G.step(1/30);if(i%5===0)G.tick()}const a=G.agents.find(a=>a.on&&a.x!=null&&a.foot&&a.k==='man'&&!a.fall);if(!a)continue;const h=G.p.h;a.x=G.p.x+Math.sin(h)*(8+G.p.v*1.5);a.z=G.p.z+Math.cos(h)*(8+G.p.v*1.5);a.hail=5;a.v=0;const k=G.hits.n;let fell=0;for(let i=0;i<150;i++){a.x+=0;G.step(1/30);if(G.hits.n>k)fell=1;/* our ride, not a bus passing by */if(i%5===0)G.tick()}o.push(fell)}return o}"""); check('auto ride stops or goes round when somebody stands in the way', len(r) >= 3 and sum(r) == 0, r); t.close()
     t = Game(b, keep=SEEN).open().go('ghat', 'town'); r = [t.js("()=>__game.P.hill")]; t.js("()=>{__game.travel('theni')}"); t.g.wait_for_function("()=>__game.S.mode==='ride'&&__game.W.id==='theni'"); r.append(t.js("()=>__game.P.hill")); check('the government bus is green in the hills and yellow again in town', r == [True, False], r); t.close()
     t = Game(b, keep=SEEN).open().go('theni', 'car'); r = t.js("""()=>{const G=__game,o=[];for(const k of['a','d']){G.toRoad();G.p.v=7;let on=0;const L=new Set;for(let i=0;i<40;i++){G.keys.w=true;G.keys[k]=i<30;G.p.v=Math.max(G.p.v,5);G.step(1/30);if(G.mySide)on=G.mySide;if(document.querySelector('#tl').className)L.add('left');if(document.querySelector('#tr').className)L.add('right')}G.keys.w=G.keys[k]=false;for(let i=0;i<60;i++)G.step(1/30);o.push(on,G.mySide,[...L].join())}return o}"""); check('the indicators, and the arrow beside the speed, blink on the side you turn to, and go off after it', r == [1, 0, 'left', -1, 0, 'right'], r); t.close()
     t = Game(b, (390, 844), True, keep=SEEN).open().go('veerapandi', 'cycle'); r = t.js("""()=>{const G=__game,R=document.querySelector('#wheel'),q=R.getBoundingClientRect(),ev=(n,x)=>R.dispatchEvent(new PointerEvent(n,{pointerId:7,bubbles:true,clientX:x,clientY:q.top+q.height/2})),cx=q.left+q.width/2,o={w:q.width};const at=f=>{ev('pointerdown',cx+f*q.width/2);const v=G.pad.x;ev('pointerup',cx);return v};o.left=at(-.9);o.mid=at(0);o.right=at(.9);ev('pointerdown',cx);ev('pointermove',cx+400);ev('pointermove',cx);o.back=G.pad.x;ev('pointerup',cx);G.toRoad();G.p.v=3;G.p.h+=.2;G.pad.go=1;let off=0;for(let i=0;i<240;i++){G.step(1/30);const r=G.W.road(G.p.x,G.p.z);if(r&&r.o>.8)off++}G.pad.go=0;o.off=off;return o}""")
@@ -261,6 +265,31 @@ def rest(b):
         try: code = urllib.request.urlopen(urllib.request.Request(URL + 'api/hit', b'{"id":"x"}', {'content-type': 'application/json', 'User-Agent': 'namma-theni-tests'}), timeout=30).status
         except urllib.error.HTTPError as e: code = e.code
         check('live: the player count answers, and turns away a wrong id', code == 400, code)
+        try: code = urllib.request.urlopen(urllib.request.Request(URL + 'api/feedback', b'{"id":"x","message":"x"}', {'content-type': 'application/json', 'User-Agent': 'namma-theni-tests'}), timeout=30).status
+        except urllib.error.HTTPError as e: code = e.code
+        check('live: the message form answers, and turns away a wrong id', code == 400, code)
+
+
+# ---------------------------------------------------------------- the message form
+@group
+def feedback(b):
+    """The form on the first page and during a ride: what is sent, no internet, and typing that must not drive the ride."""
+    sent = "document.querySelector('#tell').classList.contains('sent')"
+    for name, size, touch in (('PC', (1280, 720), False), ('phone', (390, 844), True), ('sideways', (844, 390), True)):
+        t = Game(b, size, touch, keep=SEEN).open(); g = t.g; up = "!document.querySelector('#tell').hidden"
+        g.click('#voice button'); t.until(up, 20); g.click('#tell [type=submit]'); check(f'{name}: an empty message is not sent', t.sent == [] and g.is_visible('#tell .err'))
+        t.net = False; g.fill('#tellm', 'எங்க தெரு வேணும்'); g.click('#tell [type=submit]'); t.until("!document.querySelector('#tell .err').hidden", 30); check(f'{name}: without internet the text is kept', g.input_value('#tellm') == 'எங்க தெரு வேணும்' and not t.js(sent))
+        t.net = True; t.sent.clear(); g.click('#tell [type=submit]'); t.until(sent, 30); m = (t.sent or [{'info': {}}])[0]; check(f'{name}: the message arrives, from the first page', m.get('message') == 'எங்க தெரு வேணும்' and m.get('kind') == 'idea' and m['info'].get('area') == 'first page', m)
+        g.click('#tell .thanks button'); t.go('veerapandi', 'bike')
+        if touch: g.click('#bmenu'); g.click('#more [data-tell]')
+        else: g.click('#btell')
+        at = '[__game.p.x,__game.p.z,__game.camV,__game.S.ride,document.querySelector("#map").hidden]'
+        t.until(up, 20); g.click('[data-kind=problem]'); g.click('#tellm'); a = t.js(at); g.keyboard.type('www dvgmc gate'); t.wait(500); z = t.js(at); check(f'{name}: typing writes and does not drive', g.input_value('#tellm') == 'www dvgmc gate' and a == z, [g.input_value('#tellm'), a, z])
+        q = t.js("(()=>{const r=document.querySelector('#tell').getBoundingClientRect();return [r.left,r.top,innerWidth-r.right,innerHeight-r.bottom].map(Math.round)})()"); check(f'{name}: the form is inside the screen', min(q) >= 0, q)
+        t.sent.clear(); g.click('#tell [type=submit]'); t.until(sent, 30); m = (t.sent or [{'info': {}}])[0]; check(f'{name}: a problem is sent with the area and the ride', m.get('kind') == 'problem' and m['info'].get('area') == 'veerapandi' and m['info'].get('ride') == 'bike' and len(m['info'].get('at', [])) == 2, m)
+        g.click('#tell .thanks button'); check(f'{name}: closed, and no errors', t.js("document.querySelector('#tell').hidden") and not t.errors, t.errors); t.close()
+    # a key pressed in the form while the opening view of an area is still playing
+    t = Game(b, (1280, 720), False, keep=SEEN).open(); g = t.g; g.evaluate("()=>{__game.begin({zone:'theni',ride:'bike'})}"); g.wait_for_function("__game.S.mode==='ride'&&document.querySelector('#veil').hidden"); g.click('#btell'); t.until("!document.querySelector('#tell').hidden", 20); g.click('#tellm'); g.keyboard.type('gate'); check('typing works during the opening view too', g.input_value('#tellm') == 'gate', g.input_value('#tellm')); t.close()
 
 
 if ARG.url: URL = ARG.url.rstrip('/') + '/'

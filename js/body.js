@@ -24,7 +24,6 @@ export class Body {
     else if (kind === 'dive') { q.aL = q.aR = -3.08; q.sp = -.12; rate = 14; }
     else if (kind === 'swim') { const f = t * lerp(3, 6.5, Math.min(1, a / 2)); q.aL = -f % 6.283; q.aR = -(f + Math.PI) % 6.283; const k = Math.sin(t * 13) * .32; q.lL = k; q.lR = -k; q.kL = .15 + Math.max(0, k); q.kR = .15 + Math.max(0, -k); rate = 0; }
     else if (kind === 'tread') { q.aL = -.7 + Math.sin(t * 4) * .4; q.aR = -.7 - Math.sin(t * 4) * .4; q.sp = 1.1; q.lL = Math.sin(t * 5) * .4 - .3; q.lR = -Math.sin(t * 5) * .4 - .3; q.kL = q.kR = .8; }
-    else if (kind === 'pray') { q.aL = q.aR = -.72; q.eL = q.eR = -1.62; q.sp = -.36; rate = 5; }
     else if (kind === 'sit') { q.lL = q.lR = -1.5; q.kL = q.kR = 1.4; q.aL = q.aR = -.5; q.eL = q.eR = -.7; }
     else if (kind === 'pedal') { this.ph += dt * v * 2.6; const s = Math.sin(this.ph), c = Math.cos(this.ph); q.lL = -1.35 + s * .28; q.lR = -1.35 - s * .28; q.kL = .95 + c * .35; q.kR = .95 - c * .35; q.aL = q.aR = -.8; q.eL = q.eR = -.4; rate = 0; }
     else if (kind === 'cheer') { const s = Math.sin(t * 9) * .3; q.aL = -2.7 + s; q.aR = -2.7 - s; q.sp = .35; this.bob = Math.abs(Math.sin(t * 6)) * .1; }
@@ -75,6 +74,6 @@ export class Walker {
     } else { // swimming on top
       if (w == null) { this.st = 'walk'; this.pitch = 0; } else { p.v += clamp(c.go * (c.hard ? 2.9 : 1.9) - (c.br ? .6 : 0) - p.v, -3 * dt, 3 * dt); p.h += c.st * dt * 1.9; p.x += Math.sin(p.h) * p.v * dt; p.z += Math.cos(p.h) * p.v * dt; W.collide(p, .34); const f = W.floor(p.x, p.z, p.y + 1.2), y = w - 1.15 + Math.sin(this.t * 2) * .04; p.y += (y - p.y) * Math.min(1, dt * 5); kind = Math.abs(p.v) > .35 ? 'swim' : 'tread'; this.pitch += ((kind === 'swim' ? 1.45 : .15) - this.pitch) * Math.min(1, dt * 4); if (w - f < 1.2) { this.st = 'walk'; p.y = Math.max(p.y, f); } else if (c.jump && this.cool < 0) { this.cool = 1; this.st = 'under'; this.t = 1; this.head = false; this.vy = -3.4; this.fx = Math.sin(p.h) * 2; this.fz = Math.cos(p.h) * 2; } }
     }
-    if (p.pray && kind === 'walk' && Math.abs(p.v) < .3) kind = 'pray'; this.b.pose(kind, p.v, dt); this.b.place(p.x, p.y, p.z, p.h, this.pitch);
+    this.b.pose(kind, p.v, dt); this.b.place(p.x, p.y, p.z, p.h, this.pitch);
   }
 }

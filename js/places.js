@@ -57,7 +57,7 @@ export function plan(W) {
     const top = z - 34, end = bank - 5; W.cuts.push({ x, z: (top + end) / 2, ux: 0, uz: -1, a: (top - end) / 2, b: 32, y0: y, y1: rv.y - 1.15 }); W.addDeck(x, (top + end) / 2, top - end, 60, 0, -1, y, rv.y - 1.15); W.clear.push([x - 20, bank + 12, 26], [x + 20, bank + 12, 26]);
     const r = W.road(-262, 10) || W.road(-275, 0), road = r ? [r.s.ax + r.s.dx * r.t, r.s.az + r.s.dz * r.t] : [-280, 10];
     planTemples(W, P, { y, road });
-    P('snaanam', 'River bathing steps', 'ஆற்றுப் படித்துறை', 'Families bathe and play here, then walk up to the Gowmariamman temple. Press E, walk down the steps and get in.', { x, z: bank + 10, y: rv.y + 1, road }, 26);
+    P('snaanam', 'River bathing steps', 'ஆற்றுப் படித்துறை', 'Families bathe and play here. Press E, walk down the steps and get in.', { x, z: bank + 10, y: rv.y + 1, road }, 26);
     const b = W.road(-275, -64); P('vbridge', 'Mullai river bridge', 'முல்லை ஆற்றுப் பாலம்', 'The Cumbum road crosses the river here.', { x: -275, z: -64, y: b ? b.y : y, road: [-275, -64] }, 18);
   }
   if (W.id === 'ghat') {
@@ -139,7 +139,7 @@ function rock(W, G, put) {
   const F = W.rockF, L = W.weir.low, B = new Geo, r = rng(21), K = ['#7d7468', '#8f8678', '#6d655a', '#857b6d'], slab = (u, v, du, dv, top, deep = 12) => { const [x, z] = F.at(u, v); B.box(x, L + top - deep, z, du, deep, dv, '#8a8072', F.ux, F.uz); B.box(x, L + top - .12, z, du + .1, .14, dv + .1, '#a59a88', F.ux, F.uz); W.addWall(x, z, du, dv, F.ux, F.uz, L + top - deep, L + top - .75); };
   slab(10, 21.5, 4.6, 21, 4.6); slab(13.4, 30.4, 2.8, 3.4, 4.6); slab(14.4, 15.4, 5.6, 9.2, 9, 16); for (let i = 0; i < 16; i++) { const t = (i + .5) / 16, y = lerp(9, 4.6, t); slab(13.4, 19.8 + 9.2 * t, 2.6, .6, y, 9); }
   for (let i = 0; i < 70; i++) { const side = r(), u = side < .5 ? (r() < .5 ? 7.4 : 18.2) + (r() - .5) * 1.2 : 8 + r() * 9, v = side < .5 ? 12.5 + r() * 17 : 12 + r() * 1.2, hi = u > 12 && v < 21 ? 8 : 3.7, s = 1 + r() * 1.5, [x, z] = F.at(u, v); B.add(SPH, pick(r, K), x, L - 2 + r() * (hi - s * .4 + 1), z, r() * 3, r() * 3, 0, s, s * .9, s); }
-  for (const [u, v, t] of [[16.8, 19.6, 9], [12.2, 12, 9], [8, 12, 4.6]]) { const [x, z] = F.at(u, v); B.tube([x, L + t, z], [x, L + t + 3, z], .05, '#c9a45a'); B.box(x + .4, L + t + 2.3, z, .8, .55, .03, '#f58a3a'); }
+  for (const [u, v, t] of [[16.8, 19.6, 9], [12.2, 12, 9], [8, 12, 4.6]]) { const [x, z] = F.at(u, v); B.tube([x, L + t, z], [x, L + t + 3, z], .05, '#c9a45a'); B.box(x + .4, L + t + 2.3, z, .8, .55, .03, '#2f8fc9'); }
   put(B); const p = F.at(10, 32.5), b = board(['குதிக்கும் பாறை', 'DIVING ROCK'], { w: 4.2, h: 1.2 }); b.position.set(p[0] - F.ux * 4, L + 7.2, p[1] - F.uz * 4); b.rotation.y = Math.atan2(-F.uz, F.ux); G.add(b);
   // local divers taking turns
   const path = [[10, 30], [13.4, 30], [13.4, 20.5], [14.4, 18]], home = (d, u, v) => { const [x, z] = F.at(u, v); d.p.x = x; d.p.z = z; };
@@ -207,13 +207,13 @@ function campus(W, G, put, c) {
   W.live.push((dt, p) => { const far = Math.hypot(p.x - c.x, p.z - c.z); gr.visible = far < (W.lite ? 380 : 560); if (far > 170) { for (const k of kids) k.b.g.visible = false; return; } for (const k of kids) { k.b.g.visible = true; k.t -= dt; const d = Math.hypot(k.to[0] - k.x, k.to[1] - k.z); if (d < 1 || k.t < -14) { k.to = F.at(-14 + Math.random() * 26, 14 + Math.random() * (T - 28)); k.t = Math.random() < .4 ? 1 + Math.random() * 3 : 0; k.sp = 2.4 + Math.random() * 3; } const go = k.t <= 0, w = Math.atan2(k.to[0] - k.x, k.to[1] - k.z), e = Math.atan2(Math.sin(w - k.h), Math.cos(w - k.h)); if (go) k.h += e * Math.min(1, dt * 5); k.v += ((go ? k.sp || 3 : 0) - k.v) * Math.min(1, dt * 4); k.x += Math.sin(k.h) * k.v * dt; k.z += Math.cos(k.h) * k.v * dt; k.y = y; if (W.collide(k, .3)) k.t = Math.min(k.t, -13); k.b.pose(!go && k.i % 3 === 0 ? 'cheer' : 'walk', k.v, dt); k.b.place(k.x, y + .03, k.z, k.h); } });
 }
 
-/* ---------- Veerapandi temple and the bathing steps ---------- */
+/* ---------- Veerapandi river steps ---------- */
 function veerapandi(W, G, put) {
   const { x, z, y, bank, wy } = W.temple2, B = new Geo, r = rng(31), box = (px, pz, y0, w, h, d, k) => B.box(x + px, y + y0, z + pz, w, h, d, k), wall = (px, pz, w, d, h = 3) => W.addWall(x + px, z + pz, w, d, 1, 0, y - 1, y + h); B.flat(x, z, 1, 0, 86, 68, y + .03, '#b8ab95');
   // steps
   const top = z - 34, end = bank - 5, N = 26; for (let i = 0; i < N; i++) { const t = (i + .5) / N, zz = lerp(top, end, t), h = lerp(y, wy - 1.15, t); B.box(x, h - 2.2, zz, 60, 2.2, (top - end) / N + .02, i % 2 ? '#b9b0a0' : '#a89f8f'); } for (const e of [1, -1]) for (let i = 0; i < 6; i++) { const t = (i + .5) / 6; B.box(x + e * 30.6, lerp(y, wy, t) - 3, lerp(top, end, t), 1.2, 3.9, (top - end) / 6, i % 2 ? '#c8102e' : '#fff'); }
   { const n2 = board(['கௌமாரியம்மன் கோவில் →', 'GOWMARIAMMAN TEMPLE 250 m', '← ஆற்றுப் படித்துறை  RIVER STEPS'], { w: 8, h: 2.6, bg: '#7a0f1c', fg: '#ffe27a', edge: '#ffe27a' }); n2.position.set(x - 43, y + 4.4, z + 4); n2.rotation.y = -Math.PI / 2; G.add(n2); for (const e of [1, -1]) B.tube([x - 43, y - 1, z + 4 + e * 3], [x - 43, y + 5.6, z + 4 + e * 3], .1, '#c9cdd0'); }
-  // festival stalls and pilgrims
+  // market stalls and families on the steps
   for (let i = 0; i < 9; i++) { const pz = -26 + i * 6.4, k = pick(r, ['#c8102e', '#2a7fb8', '#e8a91c', '#3a8a56', '#8a4fa8']); box(-36, pz, 0, 3, .95, 4.6, '#c98a4a'); for (const [a, b] of [[-1.4, -2.2], [1.4, -2.2], [-1.4, 2.2], [1.4, 2.2]]) box(-36 + a, pz + b, 0, .1, 2.7, .1, '#6b4a30'); B.quad([x - 34, y + 2.4, z + pz - 2.6], [x - 34, y + 2.4, z + pz + 2.6], [x - 38, y + 3.2, z + pz + 2.6], [x - 38, y + 3.2, z + pz - 2.6], [.2, 1, 0], k); for (let j = 0; j < 22; j++) B.add(SPH, pick(r, i % 3 === 0 ? ['#f58a3a', '#ffd94a', '#fff', '#e23d6d'] : i % 3 === 1 ? ['#5c9a34', '#7a5a34', '#d8b06a'] : ['#e23d3d', '#2f8fc9', '#ffd94a', '#e06aa6']), x - 37 + (j % 5) * .5, y + 1.08, z + pz - 1.9 + (j / 5 | 0) * .85, 0, 0, 0, .17); wall(-36, pz, 3, 4.6, 1.2); person(B, r, x - 38.3, y, z + pz, Math.PI / 2, 'stand'); if (r() < .8) person(B, r, x - 33 + r(), y, z + pz + r() * 2, -Math.PI / 2, 'stand'); }
   for (let i = 0; i < 30; i++) { const t = r() * .62, px = (r() - .5) * 54, h = lerp(y, wy - 1.15, t), zz = lerp(top, end, t); if (Math.abs(px) < 4) continue; person(B, r, x + px, h, zz, Math.PI + (r() - .5), r() < .55 ? 'sit' : 'stand'); } for (let i = 0; i < 22; i++) person(B, r, x - 26 + r() * 44, y, z - 20 + r() * 44, r() * 6.28, 'stand'); put(B); flushHeads(G);
   // giant wheel

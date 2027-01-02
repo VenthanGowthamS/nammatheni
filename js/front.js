@@ -18,7 +18,7 @@ export const ADVS = [
 // more to do, without stars: what begin() needs, then the title and the Tamil title. fresh: gets a New badge
 export const MORE = [
   ['elephant', { zone: 'periyar', ride: 'boat', key: 'elephants' }, 'See the elephants drink', 'யானைகள் தண்ணி குடிக்குது'],
-  ['aarti', { zone: 'veerapandi', key: 'veera', pray: true }, 'Pray at the evening aarti', 'வீரபாண்டியில் தீபாராதனை'],
+  ['gov', { zone: 'ghat', ride: 'town', key: 'bends' }, 'Take the government bus up the hills', 'அரசு பஸ்ஸில் மலைப் பாதை'],
   ['seat', { zone: 'ghat', ride: 'auto', key: 'teaest', seat: true }, "Ride from the driver's seat", 'டிரைவர் சீட்டிலிருந்து ஓட்டுங்கள்']
 ];
 const SPOTS = {
@@ -26,7 +26,7 @@ const SPOTS = {
   ghat: [['pillaiyar', 'Anai Pillaiyar'], ['bends', 'Hairpin bends'], ['fallsv', 'Roadside waterfall'], ['tunnel', 'Tunnel'], ['elam', 'Cardamom estate'], ['teaest', 'Tea estate'], ['mettu', 'Bodimettu'], ['bodi', 'Bodi']],
   munnar: [['mstand', 'Munnar Bazaar'], ['csi', 'CSI Church'], ['basilica', 'Mount Carmel'], ['teamuseum', 'Tea Museum'], ['photo', 'Photo Point'], ['hydel', 'Hydel Park']],
   dam: [['spill', 'Dam sluices'], ['boats', 'Pedal boats'], ['garden', 'Dam garden'], ['lake', 'Reservoir view']],
-  veerapandi: [['veera', 'Gowmariamman Temple'], ['kanni', 'Old river temple'], ['snaanam', 'Bathing steps']],
+  veerapandi: [['veera', 'Gowmariamman Temple'], ['kanni', 'Old river temple'], ['snaanam', 'River steps']],
   suruli: [['sfalls', 'The falls'], ['velappar', 'Velappar Temple'], ['surulipatti', 'Surulipatti']],
   periyar: [['landing', 'Boat landing'], ['elephants', 'Elephant bank'], ['palace', 'Lake Palace'], ['dam', 'Mullaiperiyar Dam']]
 };
@@ -40,14 +40,14 @@ export const FILMS = [
 const KINDS = [['Two wheels', ['cycle', 'bike', 'chetak', 'tvs', 'milk']], ['Buses and big ones', ['bus', 'kerala', 'town', 'lorry', 'tractor', 'van', 'mini']], ['Autos, cars and jeep', ['share', 'auto', 'jeep', 'car', 'maruti', 'indica', 'innova']], ['Carts', ['bcart', 'hcart']], ['Boats', ['boat', 'pedal']]];
 
 export function front({ S, R, SPEC, ZONES, touch, begin, choose }) {
-  let H = null, size0 = '', t = 0; const pinBox = $('#pins'), pins = {}, V = new THREE.Vector3, name = k => ZONES.find(z => z[0] === k)[1], pic = (src, alt = '') => { const i = el('img'); i.src = 'img/' + src + '.webp?3'; /* raise the number when the pictures change: phones keep the old ones for a day */ i.alt = alt; i.loading = 'lazy'; i.decoding = 'async'; i.onerror = () => { i.style.visibility = 'hidden'; }; return i; };
+  let H = null, size0 = '', t = 0; const pinBox = $('#pins'), pins = {}, V = new THREE.Vector3, name = k => ZONES.find(z => z[0] === k)[1], pic = (src, alt = '') => { const i = el('img'); i.src = 'img/' + src + '.webp?4'; /* raise the number when the pictures change: phones keep the old ones for a day */ i.alt = alt; i.loading = 'lazy'; i.decoding = 'async'; i.onerror = () => { i.style.visibility = 'hidden'; }; return i; };
   for (const [k, n] of ZONES) { const b = el('button', 'pin'), s = el('b', '', TA[k]); s.lang = 'ta'; b.append(s, el('span', '', n)); b.setAttribute('aria-label', 'Start at ' + n); b.onclick = () => zone(k); pinBox.append(b); pins[k] = { b, up: 0 }; }
   const got = {};
   for (const [id, z, ride, key, title, ta] of ADVS) { const b = el('button', 'adv'), c = el('span', 'cap'), a = el('small', '', ta); a.lang = 'ta'; c.append(el('b', '', title), a); const p = el('span', 'pica'), w = el('span', 'got'); w.hidden = true; p.append(pic('a-' + id), w); b.append(p, c); b.onclick = () => begin({ id, zone: z, ride, key: GOALS[id].from || key, title, ta }); $('#advs').append(b); got[id] = w; }
   // the new things: on the first screen as four small pictures, and as tiles after the adventures
   const fresh = () => { const b = el('span', 'fresh', 'New'); return b; }, tile = (id, o, title, ta) => { const b = el('button', 'adv'), c = el('span', 'cap'), a = el('small', '', ta), p = el('span', 'pica'); a.lang = 'ta'; c.append(el('b', '', title), a); p.append(pic('a-' + id), fresh()); b.append(p, c); b.onclick = () => begin({ ...o, title, ta }); return b; };
   $('#advs').prepend(...MORE.slice(1).map(m => tile(...m)));
-  for (const [src, text, ta, go] of [['a-parotta', 'Make parotta', 'பரோட்டா', () => $('#mkp').click()], ...MORE.map(([id, o, title, t], i) => ['a-' + id, ['See elephants', 'Evening aarti', "Driver's seat"][i], ['யானைகள்', 'தீபாராதனை', 'டிரைவர் சீட்'][i], () => begin({ ...o, title, ta: t })])]) { const b = el('button'), s = el('small', '', ta), i = pic(src); i.loading = 'eager'; s.lang = 'ta'; b.append(i, el('b', '', text), s); b.onclick = go; $('#tries').append(b); }
+  for (const [src, text, ta, go] of [['a-parotta', 'Make parotta', 'பரோட்டா', () => $('#mkp').click()], ...MORE.map(([id, o, title, t], i) => ['a-' + id, ['See elephants', 'Government bus', "Driver's seat"][i], ['யானைகள்', 'அரசு பஸ்', 'டிரைவர் சீட்'][i], () => begin({ ...o, title, ta: t })])]) { const b = el('button'), s = el('small', '', ta), i = pic(src); i.loading = 'eager'; s.lang = 'ta'; b.append(i, el('b', '', text), s); b.onclick = go; $('#tries').append(b); }
   const rideB = {}; for (const [n, L] of KINDS) { const g = el('div', 'rgroup'); g.style.setProperty('--n', L.length); g.append(el('h3', '', n)); const row = el('div', 'rrow'); for (const k of L) { const b = el('button', 'ride'); b.setAttribute('role', 'radio'); const a = el('small', '', SPEC[k].ta); a.lang = 'ta'; b.append(pic('r-' + k), el('b', '', SPEC[k].name), a); b.onclick = () => { if (SPEC[k].water !== SPEC[S.ride].water && !!SPEC[k].water !== (S.zone === 'periyar')) { choose({ ride: k, zone: SPEC[k].water ? 'periyar' : 'theni' }); } else choose({ ride: k }); sync(); }; row.append(b); rideB[k] = b; } g.append(row); $('#rides').append(g); }
   for (const [k, n, line] of ZONES) { const a = el('article', 'spot'), h = el('div', 'head'), b = el('b', '', n), s = el('span', '', TA[k]); s.lang = 'ta'; h.append(b, s, el('p', '', line)); const c = el('div', 'chips'); for (const [key, label] of SPOTS[k]) { const q = el('button', '', label); q.onclick = () => begin({ zone: k, key }); c.append(q); } a.append(pic('z-' + k, n), h, c); $('#spots').append(a); }
   // the Start bar steps aside while the adventures are on the screen, because each of those starts by itself

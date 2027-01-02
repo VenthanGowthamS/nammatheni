@@ -5,7 +5,7 @@ export const SHOTS = {
   dam: [[655, -215, 44], [606, -252, 33], [553, -420, 4], 'வைகை அணை', 'Vaigai Dam', 'The lake behind, the river let loose in front.'],
   ghat: [[-1796, -622, 54], [-1832, -598, 42], [-2010, -480, -10], 'போடிமெட்டு', 'Bodimettu ghat', 'Hairpin bends all the way up to Kerala.'],
   munnar: [[2486, -972, 11], [2498, -961, 8.5], [2620, -860, -14], 'மூணாறு', 'Munnar', 'Tea gardens on every side.'],
-  veerapandi: [[-322, 98, 13], [-321, 109, 7.5], [-316, 138, 4], 'கௌமாரியம்மன் கோயில், வீரபாண்டி', 'Gowmariamman temple, Veerapandi', 'The goddess the whole district comes to see.'],
+  veerapandi: [[-232, -78, 9], [-226, -70, 6], [-203, -18, 1], 'ஆற்றுப் படித்துறை, வீரபாண்டி', 'River steps, Veerapandi', 'Families come here to bathe, play and eat.'],
   suruli: [[846, 983, 4.5], [863, 987, 3.2], [893, 991, 8.5], 'சுருளி அருவி', 'Suruli Falls', 'Walk in and stand under the water.'],
   periyar: [[-992, 577, 6], [-982, 574, 3], [-958, 571, 1.4], 'முல்லைப் பெரியாறு', 'Mullai Periyar', 'Wild elephants come down to the lake to drink.'],
 };

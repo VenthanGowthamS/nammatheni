@@ -1,11 +1,11 @@
-// The sounds of the street, heard from the side they stand on: the kothu parotta griddle, the bus stand, sellers calling, temple bells,
+// The sounds of the street, heard from the side they stand on: the kothu parotta griddle, the bus stand, sellers calling,
 // the railway platform, waterfalls, elephants and the tea hills.
 import { length } from './clips.js';
 // what keeps on sounding: where, how far it carries, how loud. inside: only while you sit in the shop
 const LOOPS = { kothu: { at: 'kothu', r: 62, v: 1.05 }, stall: { at: 'kothu', r: 30, v: .9, inside: true }, stand: { at: 'stand', r: 85, v: .6 }, fall: { at: 'fall', r: 190, v: 1.15 }, crowd: { at: 'crowd', r: 70, v: .8 } };
 // who calls what: how far it carries, how loud, and the least and most seconds between calls
 const CALLS = {
-  stand: { k: ['madurai', 'dindigul', 'cumbum', 'periyakulam'], r: 70, v: 1, gap: [2, 4.5] }, flower: { k: ['malli', 'malli', 'poo'], r: 42, v: .95, gap: [5, 9] }, fruit: { k: ['mango', 'fruit'], r: 40, v: .9, gap: [6, 11] }, tea: { k: ['tea'], r: 38, v: .9, gap: [7, 13] }, kothu: { k: ['kothucall'], r: 45, v: .85, gap: [9, 15] }, bell: { k: ['bell'], r: 75, v: .8, gap: [10, 18] },
+  stand: { k: ['madurai', 'dindigul', 'cumbum', 'periyakulam'], r: 70, v: 1, gap: [2, 4.5] }, flower: { k: ['malli', 'malli', 'poo'], r: 42, v: .95, gap: [5, 9] }, fruit: { k: ['mango', 'fruit'], r: 40, v: .9, gap: [6, 11] }, tea: { k: ['tea'], r: 38, v: .9, gap: [7, 13] }, kothu: { k: ['kothucall'], r: 45, v: .85, gap: [9, 15] },
   rail: { k: ['rail'], r: 80, v: .85, gap: [40, 65] }, veg: { k: ['veg'], r: 45, v: .95, gap: [6, 11] }, coco: { k: ['coco'], r: 42, v: .9, gap: [8, 14] }, kulfi: { k: ['kulfi'], r: 42, v: .95, gap: [8, 14] }, pick: { k: ['pick'], r: 48, v: 1, gap: [16, 28] }, elam: { k: ['elam'], r: 45, v: 1, gap: [11, 19] }, herd: { k: ['trumpet', 'bathe', 'bathe'], r: 230, v: 1.1, gap: [6, 14] }
 };
 const near = (d, r) => { const f = Math.max(0, 1 - d / r); return f * (.35 + .65 * f); };
@@ -14,7 +14,7 @@ const near = (d, r) => { const f = Math.max(0, 1 - d / r); return f * (.35 + .65
 export function streetSpots(W) {
   const L = [], add = (kind, x, z) => { if (!L.some(s => s.kind === kind && Math.hypot(s.x - x, s.z - z) < 45)) L.push({ kind, x, z, next: 0, last: '' }); }, at = k => (W.places || []).find(q => q.key === k);
   const put = (kind, ...keys) => { for (const k of keys) { const q = at(k); if (q) add(kind, ...(kind === 'stand' && q.hear || [q.x, q.z])); } };
-  put('kothu', 'naagar', 'everest'); if (W.id === 'theni') { put('stand', 'oldbus', 'newbus'); put('rail', 'station'); put('crowd', 'station', 'uzhavar'); put('veg', 'uzhavar'); put('kulfi', 'kulfi'); } put('bell', 'pethatchi', 'kandha', 'meen', 'veera', 'kanni', 'pillaiyar', 'velappar'); put('tea', 'station', 'mettu', 'mstand'); put('flower', 'pethatchi', 'veera');
+  put('kothu', 'naagar', 'everest'); if (W.id === 'theni') { put('stand', 'oldbus', 'newbus'); put('rail', 'station'); put('crowd', 'station', 'uzhavar'); put('veg', 'uzhavar'); put('kulfi', 'kulfi'); } put('tea', 'station', 'mettu', 'mstand'); put('flower', 'pethatchi', 'veera');
   put('fall', 'pillaiyar', 'fallsv', 'spill', 'sfalls'); put('elam', 'elam'); put('pick', 'teaest', 'teamuseum', 'photo'); if (W.herd) add('herd', W.herd.x, W.herd.z);
   for (const v of W.sellers || []) add(...v);
   // shops along the road whose own boards say so

@@ -2,7 +2,7 @@
 
 A 3D riding game in the browser, set around Theni, Vaigai Dam, the Bodimettu ghat, Munnar, Veerapandi, Suruli Falls and Mullai Periyar.
 
-Ride a cycle, bike, Bajaj Chetak, Ambassador, Maruti 800, Indica, Innova, jeep, auto, share auto, horse cart, Tata van, mini bus, Tamil Nadu government bus, Kerala bus, lorry or tractor. Stop any vehicle on the road and drive it, pick up passengers, walk around, dive, swim and pedal a boat.
+Ride a cycle, bike, Bajaj Chetak, Ambassador, Maruti 800, Indica, Innova, jeep, auto, share auto, horse cart, Tata van, Tata Ace, mini bus, Tamil Nadu government bus, Kerala bus, lorry or tractor. Stop any vehicle on the road and drive it, pick up passengers, walk around, dive, swim and pedal a boat.
 
 ## Run it
 
@@ -62,13 +62,11 @@ Made with Claude, OpenStreetMap, Three.js and ElevenLabs.
 | Bus stand, tea and parotta calls | [ElevenLabs](https://elevenlabs.io), voice "Sandy" |
 | Flower and fruit sellers, tea and cardamom pickers | [ElevenLabs](https://elevenlabs.io), voice "Mangai" |
 | Waiter in the parotta shops | [ElevenLabs](https://elevenlabs.io), voices "Suri" and "Sandy" |
-| Poojari and the chants | [ElevenLabs](https://elevenlabs.io), voice "Shishyan" |
 | Boatman on the lake | [ElevenLabs](https://elevenlabs.io), voice "Hari Pravin" |
 | Railway announcement | [ElevenLabs](https://elevenlabs.io), voice "Vanishree" |
 | Vegetable, tender coconut and kulfi sellers | [ElevenLabs](https://elevenlabs.io), voices "Yazhini", "Sandy" and "Rajan" |
-| Waterfalls, lake, elephants, tea hills, crowds, conch, claps and pouring | [ElevenLabs](https://elevenlabs.io) sound effects |
-| Temple music | Nadaswaram and thavil at the Nallur festival, a [field recording on the Internet Archive](https://archive.org/details/aporee_19627_22799), public domain; shortened and looped |
-| Kothu parotta beat, bus stand and temple bell | [ElevenLabs](https://elevenlabs.io) sound effects; the beat is arranged from recorded strokes |
+| Waterfalls, lake, elephants, tea hills, crowds, claps and pouring | [ElevenLabs](https://elevenlabs.io) sound effects |
+| Kothu parotta beat and bus stand | [ElevenLabs](https://elevenlabs.io) sound effects; the beat is arranged from recorded strokes |
 | Music: "Naraina", "Vadodora", "Jalandhar" | [Kevin MacLeod](https://incompetech.com), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), re-encoded |
 | Roads and places | © [OpenStreetMap contributors](https://www.openstreetmap.org/copyright) |
 | 3D drawing | [three.js](https://threejs.org) |

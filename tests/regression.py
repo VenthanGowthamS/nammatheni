@@ -179,7 +179,7 @@ def visit(b):
             if t.js("__game.S.foot"): g.tap('#bhome')
             check(f'{key}: the way back ends on the bike', t.until("!__game.S.foot&&__game.S.ride==='bike'", 90), t.js("[__game.S.foot,__game.S.ride]"))
     n = t.js("(async()=>{await __game.travel('ghat',null);return __game.W.turns.H.length})()"); check('the hill road has its 17 numbered hairpin bends', n == 17, n)
-    gone = t.js("""async()=>{const o=[];for(const f of['js/pooja.js','js/gods.js','js/melam.js','audio/temple.mp3','img/a-aarti.webp']){const r=await fetch('/'+f);if(r.ok&&/javascript|audio|image/.test(r.headers.get('content-type')||''))o.push(f)}return o}"""); check('temples are there to see only: nothing of a prayer is in the game', gone == [], gone)
+    gone = t.js("""async()=>{const o=[];for(const f of['js/pooja.js','js/gods.js','js/melam.js','audio/temple.mp3','img/a-aarti.webp']){const r=await fetch('/'+f+'?gone='+Date.now());if(r.ok&&/javascript|audio|image/.test(r.headers.get('content-type')||''))o.push(f)}return o}"""); check('temples are there to see only: nothing of a prayer is in the game', gone == [], gone)
     t.go('theni', 'bike')
     for shop in ('naagar', 'everest'):
         t.js("k=>{__game.dine(k)}", shop); check(f'{shop}: the parotta meal opens', t.until("__game.meal&&document.querySelectorAll('#eat .go button').length>1", 150)); t.js("()=>{const m=__game.meal;for(let i=0;i<30&&!m.over_;i++)m.frame(1/30)}"); t.js("document.querySelector('#eat .out, #eat [data-out]')?.click()"); t.until("__game.S.mode==='ride'&&!__game.meal", 90); check(f'{shop}: Leave goes back to the road', t.js("__game.S.mode==='ride'&&!__game.meal"))
